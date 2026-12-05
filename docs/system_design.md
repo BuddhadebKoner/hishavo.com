@@ -374,6 +374,7 @@ The refresh cookie is rotated atomically; the previous refresh token cannot be u
   "data": [
     {
       "id": 5,
+      "account_id": 1,
       "name": "December 2026",
       "start_date": "2026-12-20",
       "end_date": "2027-01-19",
@@ -395,7 +396,7 @@ The refresh cookie is rotated atomically; the previous refresh token cannot be u
 
 #### `POST /cycles`
 
-**Description:** Create a new salary cycle. Enforces one active cycle per user.  
+**Description:** Create a new salary cycle and deposit its salary into the selected account as a linked income transaction. Enforces one active cycle per user.
 **Auth:** Required
 
 **Request Body:**
@@ -404,11 +405,14 @@ The refresh cookie is rotated atomically; the previous refresh token cannot be u
   "name": "December 2026",
   "start_date": "2026-12-20",
   "end_date": "2027-01-19",
-  "salary_amount": 2500000
+  "salary_amount": 2500000,
+  "account_id": 1
 }
 ```
 
-**Response `201`:** Returns the created cycle.  
+`salary_amount` and all balances are integer paise. The selected account is credited in the same database transaction as cycle creation; the salary transaction is marked as cycle salary and is not added a second time to cycle income totals.
+
+**Response `201`:** Returns the created cycle, including `account_id`.
 **Error:** `CYCLE_ALREADY_ACTIVE` if an active cycle exists.
 
 ---
@@ -421,9 +425,10 @@ The refresh cookie is rotated atomically; the previous refresh token cannot be u
 **Response `200`:**
 ```json
 {
-  "success": true,
+  "status": "success",
   "data": {
     "id": 5,
+    "account_id": 1,
     "name": "December 2026",
     "start_date": "2026-12-20",
     "end_date": "2027-01-19",
@@ -440,6 +445,8 @@ The refresh cookie is rotated atomically; the previous refresh token cannot be u
   }
 }
 ```
+If the user has no active cycle, the response is `200` with `"data": null`.
+Elapsed and remaining days are inclusive calendar-day counts using `X-Timezone` (default: `Asia/Kolkata`); `progress_percent` is the elapsed-day ratio rounded down.
 
 ---
 
@@ -448,13 +455,13 @@ The refresh cookie is rotated atomically; the previous refresh token cannot be u
 **Description:** Get a specific cycle by ID.  
 **Auth:** Required
 
-**Response `200`:** Full cycle object with income, expense, and allocation totals.
+**Response `200`:** Cycle object with income, expense, allocation, unallocated, progress, and (if closed) summary totals. The lookup is scoped to the authenticated user.
 
 ---
 
 #### `PUT /cycles/:id`
 
-**Description:** Update a cycle (name, salary amount, dates). Only allowed on `draft` or `active` cycles.  
+**Description:** Partially update a cycle (name, salary amount, dates). Only allowed on `draft` or `active` cycles.
 **Auth:** Required
 
 **Request Body:**
@@ -465,7 +472,10 @@ The refresh cookie is rotated atomically; the previous refresh token cannot be u
 }
 ```
 
+At least one field is required. `end_date` must remain after `start_date`.
+
 **Response `200`:** Updated cycle object.
+Changing `salary_amount` also adjusts the linked salary transaction and account balance atomically. An update that would make the account balance negative is rejected.
 
 ---
 
@@ -478,17 +488,22 @@ The refresh cookie is rotated atomically; the previous refresh token cannot be u
 ```json
 {
   "auto_start_next": true,
+  "carry_forward": true,
   "next_cycle_name": "January 2027",
   "next_start_date": "2027-01-20",
   "next_end_date": "2027-02-19",
-  "next_salary_amount": 2500000
+  "next_salary_amount": 2500000,
+  "next_account_id": 1
 }
 ```
+
+`carry_forward` defaults to `true`. If selected, the signed closing balance is recorded in the summary and applied to the next cycle when one is created by this request; if `false`, that next cycle starts with zero carry-forward. The next-cycle fields are required only when `auto_start_next` is `true`.
+When `auto_start_next` is `true`, `next_account_id` is required. The next salary deposit and its income transaction are created atomically with the new cycle.
 
 **Response `200`:**
 ```json
 {
-  "success": true,
+  "status": "success",
   "data": {
     "closed_cycle": {
       "id": 5,
@@ -510,16 +525,6 @@ The refresh cookie is rotated atomically; the previous refresh token cannot be u
   }
 }
 ```
-
----
-
-#### `POST /cycles/:id/reopen`
-
-**Description:** Reopen a closed cycle for editing. Creates an audit log entry.  
-**Auth:** Required
-
-**Response `200`:** Cycle with status changed back to `active`.  
-**Note:** If a newer cycle used this cycle's carry-forward, the system flags the inconsistency for manual review.
 
 ---
 
@@ -648,6 +653,8 @@ The refresh cookie is rotated atomically; the previous refresh token cannot be u
 **Description:** List categories owned by the user. Shared system-default categories are not supported by the current non-null `Category.UserID` model; use a nullable owner or separate defaults table before adding them.  
 **Auth:** Required  
 **Query Params:** `type=income|expense|saving` · `include_subcategories=true`
+
+The current API returns only categories owned by the authenticated user. With `include_subcategories=true`, direct children are nested under each top-level category; otherwise categories are returned as a flat list.
 
 **Response `200`:**
 ```json
@@ -781,6 +788,7 @@ The refresh cookie is rotated atomically; the previous refresh token cannot be u
 ```
 
 **Account types:** `cash` · `bank` · `savings` · `credit_card`
+`opening_balance` is integer paise. A positive opening balance is recorded as an `opening_balance` ledger transaction.
 
 **Response `201`:** Created account.
 
@@ -788,7 +796,7 @@ The refresh cookie is rotated atomically; the previous refresh token cannot be u
 
 #### `GET /accounts/:id`
 
-**Description:** Get account details and recent transaction history.  
+**Description:** Get account details. Use the account transaction endpoint below for paginated ledger history.
 **Auth:** Required
 
 ---
@@ -841,9 +849,9 @@ The refresh cookie is rotated atomically; the previous refresh token cannot be u
 
 #### `GET /accounts/:id/transactions`
 
-**Description:** Get transaction history for a specific account.  
+**Description:** Get paginated transaction history for a specific account, including transfer direction and counterpart account.
 **Auth:** Required  
-**Query Params:** `from_date` · `to_date` · `type=income|expense|transfer|refund` · `page`
+**Query Params:** `page` · `per_page` (maximum 100)
 
 ---
 
@@ -856,6 +864,7 @@ The refresh cookie is rotated atomically; the previous refresh token cannot be u
 **Description:** List all transactions with optional filters.  
 **Auth:** Required  
 **Query Params:** `cycle_id` · `account_id` · `category_id` · `type` · `from_date` · `to_date` · `search` · `page`
+`per_page` is also supported (default 20, maximum 100). All filters are scoped to the authenticated user.
 
 **Response `200`:**
 ```json
@@ -916,7 +925,7 @@ The refresh cookie is rotated atomically; the previous refresh token cannot be u
 **Description:** Update a transaction (amount, note, category, date). Recalculates account balance delta.  
 **Auth:** Required
 
-**Note:** Editing a closed-cycle transaction requires the cycle to be reopened first.
+**Note:** Closed cycles are read-only.
 
 ---
 
@@ -1429,13 +1438,6 @@ WHERE id = $2 AND user_id = $1 AND deleted_at IS NULL;
 -- 4. If auto_start_next: insert next cycle with carry_forward
 INSERT INTO salary_cycles (user_id, name, start_date, end_date, salary_amount, carry_forward, status, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, 'active', NOW(), NOW());
-```
-
-**[WRITE] Reopen a closed cycle:**
-```sql
-UPDATE salary_cycles
-SET status = 'active', closed_at = NULL, updated_at = NOW()
-WHERE id = $1 AND user_id = $2 AND status = 'closed' AND deleted_at IS NULL;
 ```
 
 **[READ] Get cycle by id (ownership check):**

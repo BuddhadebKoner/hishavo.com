@@ -1,6 +1,6 @@
 # API Request Lifecycle
 
-This document describes the current Go/Chi server and how to add another API without putting business logic in `main.go`. The application has health, session-based authentication, profile, and password-change endpoints. Registration and user profile/password operations are handled by `UserHandler`; login, refresh, and logout are handled by `AuthHandler`. Email verification is not implemented or required.
+This document describes the current Go/Chi server and how to add another API without putting business logic in `main.go`. The application has health, session-based authentication, profile, password-change, and salary-cycle endpoints. Registration and user profile/password operations are handled by `UserHandler`; salary-cycle operations are handled by `CycleHandler`; login, refresh, and logout are handled by `AuthHandler`. Email verification is not implemented or required.
 
 ## Current project structure
 
@@ -13,14 +13,16 @@ goapi/
 ├── internal/
 │   ├── handlers/
 │   │   ├── auth_handler.go         # Login, refresh, and logout
+│   │   ├── cycle_handler.go        # Salary-cycle listing, details, updates, and closing
 │   │   └── user_handler.go         # Registration, profile, and password change
 │   ├── middleware/                 # JWT/session auth and credentialed CORS
 │   ├── models/                     # GORM models, including UserSession
 │   ├── repository/
+│   │   ├── cycle_repo.go           # User-scoped salary-cycle reads and transactional writes
 │   │   ├── session_repo.go         # Refresh-session persistence and rotation
 │   │   └── user_repo.go            # User lookup and registration persistence
 │   ├── routes/
-│   │   └── user_routes.go          # Maps auth and user routes to handlers
+│   │   └── user_routes.go          # Maps auth, user, and cycle routes to handlers
 │   └── services/                   # Not present; add when business logic warrants it
 ├── pkg/
 │   └── utils/
@@ -62,12 +64,34 @@ Authentication routes are registered in `internal/routes/user_routes.go`:
 | `GET /auth/me` | `internal/routes/user_routes.go` | `UserHandler.Me` (legacy alias, JWT/session middleware) |
 | `GET /users/me` | `internal/routes/user_routes.go` | `UserHandler.Me` (JWT/session middleware) |
 | `PUT /users/me/password` | `internal/routes/user_routes.go` | `UserHandler.ChangePassword` (JWT/session middleware) |
+| `GET /cycles` | `internal/routes/user_routes.go` | `CycleHandler.List` (JWT/session middleware) |
+| `POST /cycles` | `internal/routes/user_routes.go` | `CycleHandler.Create` (JWT/session middleware) |
+| `GET /cycles/active` | `internal/routes/user_routes.go` | `CycleHandler.GetActive` (JWT/session middleware) |
+| `GET /cycles/{id}` | `internal/routes/user_routes.go` | `CycleHandler.Get` (JWT/session middleware) |
+| `PUT /cycles/{id}` | `internal/routes/user_routes.go` | `CycleHandler.Update` (JWT/session middleware) |
+| `POST /cycles/{id}/close` | `internal/routes/user_routes.go` | `CycleHandler.Close` (JWT/session middleware) |
+| `GET /accounts` | `internal/routes/user_routes.go` | `AccountHandler.List` (JWT/session middleware) |
+| `POST /accounts` | `internal/routes/user_routes.go` | `AccountHandler.Create` (JWT/session middleware) |
+| `GET /accounts/{id}` | `internal/routes/user_routes.go` | `AccountHandler.Get` (JWT/session middleware) |
+| `GET /accounts/{id}/transactions` | `internal/routes/user_routes.go` | `AccountHandler.Transactions` (JWT/session middleware) |
+| `POST /accounts/transfer` | `internal/routes/user_routes.go` | `AccountHandler.Transfer` (JWT/session middleware) |
+| `GET /transactions` | `internal/routes/user_routes.go` | `TransactionHandler.List` (JWT/session middleware) |
+| `GET /transactions/{id}` | `internal/routes/user_routes.go` | `TransactionHandler.Get` (JWT/session middleware) |
+| `GET /categories` | `internal/routes/user_routes.go` | `CategoryHandler.List` (JWT/session middleware) |
 
 Registration decodes and validates the name, email, and password in the handler, hashes the password with bcrypt, and asks `UserRepository` to persist the user through GORM. A duplicate email returns `409 Conflict`; other persistence failures return `500` without exposing database details. The response includes the generated ID, name, email, and creation time, but never the password hash. No model/schema change is needed: GORM/PostgreSQL generates the ID and timestamps, unlike the explicit seed ID and sequence update in `internal/db/db.sql`.
 
 Login verifies the existing bcrypt password hash, creates a `user_sessions` row containing only the SHA-256 hash of a random refresh token, and returns a short-lived access JWT. The raw refresh token is delivered in an HttpOnly cookie. Refresh rotates the stored hash inside a transaction, and middleware checks both JWT claims and that the referenced session remains active. Logout revokes the session and expires the cookie. Cookie refresh/logout require an `Origin` in the exact CORS allowlist.
 
 The authenticated profile endpoint returns the current user's ID, name, email, and timestamps; it does not expose a password hash or email-verification state. Password changes require the current password, verify it with bcrypt, hash the new password, and persist the hash. Email verification and email-based account workflows are out of scope.
+
+Salary-cycle handlers validate request input and obtain the authenticated user ID from the auth middleware; the repository scopes cycle reads and writes to that user. Cycle creation and closing take a PostgreSQL transaction-scoped advisory lock per user before changing active-cycle state, preventing concurrent requests from creating multiple active cycles through these API operations. Closing writes a `CycleSummary` and can optionally create the next active cycle in the same transaction. The request's `carry_forward` option controls whether the signed closing balance is applied to that next cycle (default `true`). Salary amounts are integer paise. Listing supports `status`, `page`, and `per_page` (maximum 100) and returns pagination metadata.
+
+Cycle creation now requires an account and credits its balance with a marked salary-income transaction in the same database transaction. Auto-starting a cycle at close requires a new account selection. Updating salary adjusts the linked salary transaction and account balance atomically. Account opening balances, account transfers, and cycle salary deposits all write to the account ledger; transfer entries are paired by a UUID and record incoming/outgoing direction.
+
+Transaction listing is scoped to the authenticated user and supports cycle, account, category, type, date-range, and note-search filters with bounded pagination. Account and category associations are only returned when owned by that user. Category listing supports filtering by type and nesting direct children when `include_subcategories=true`.
+
+The UI also has transactions, categories, analysis, and settings pages based on the contracts in `docs/system_design.md`. Their corresponding backend endpoints are not registered yet; those pages surface API failures rather than pretending data was loaded or saved.
 
 The registration request flow is:
 

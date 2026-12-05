@@ -1,0 +1,191 @@
+import { useEffect } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTheme } from 'next-themes'
+import { LoaderCircle, Save } from 'lucide-react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { getSettings, updateSettings } from '@/services/settingsService'
+
+const commonTimezones = ['Asia/Kolkata', 'UTC', 'America/New_York', 'Europe/London', 'Asia/Dubai']
+
+export default function SettingsPage() {
+  const queryClient = useQueryClient()
+  const { setTheme } = useTheme()
+  const settingsQuery = useQuery({
+    queryKey: ['settings'],
+    queryFn: getSettings,
+    staleTime: 60_000,
+  })
+  const settings = settingsQuery.data?.data
+
+  useEffect(() => {
+    if (settingsQuery.isError) {
+      toast.error(settingsQuery.error.response?.data?.msg || 'Unable to load settings.')
+    }
+  }, [settingsQuery.isError, settingsQuery.error])
+
+  useEffect(() => {
+    if (['system', 'light', 'dark'].includes(settings?.theme)) {
+      setTheme(settings.theme)
+    }
+  }, [settings?.theme, setTheme])
+
+  const saveMutation = useMutation({
+    mutationFn: updateSettings,
+    onSuccess: async (response) => {
+      queryClient.setQueryData(['settings'], response)
+      if (['system', 'light', 'dark'].includes(response.data?.theme)) {
+        setTheme(response.data.theme)
+      }
+      toast.success('Settings saved.')
+      await queryClient.invalidateQueries({ queryKey: ['settings'] })
+    },
+    onError: (error) => toast.error(error.response?.data?.msg || 'Unable to save settings.'),
+  })
+
+  function handleSubmit(event) {
+    event.preventDefault()
+    const formData = new FormData(event.currentTarget)
+    saveMutation.mutate({
+      currency: String(formData.get('currency')),
+      timezone: String(formData.get('timezone')),
+      date_format: String(formData.get('dateFormat')),
+      salary_day: Number(formData.get('salaryDay')),
+      cycle_duration: Number(formData.get('cycleDuration')),
+      auto_carry_forward: formData.get('autoCarryForward') === 'on',
+      budget_alert_threshold: Number(formData.get('budgetAlertThreshold')),
+      notifications_enabled: formData.get('notificationsEnabled') === 'on',
+      theme: String(formData.get('theme')),
+    })
+  }
+
+  return (
+    <main className="mx-auto max-w-3xl space-y-6 p-4 sm:p-6">
+      <header>
+        <h1 className="text-2xl font-semibold">Settings</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Configure your currency, cycle defaults, alerts, and display preferences.
+        </p>
+      </header>
+
+      {settingsQuery.isPending && (
+        <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
+          <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+          Loading settings…
+        </div>
+      )}
+      {settingsQuery.isError && (
+        <p role="alert" className="rounded-lg border border-destructive/40 p-4 text-sm text-destructive">
+          {settingsQuery.error.response?.data?.msg || 'The settings service is currently unavailable.'}
+        </p>
+      )}
+      {settings && (
+        <Card>
+          <CardHeader>
+            <h2 className="font-semibold">Preferences</h2>
+            <p className="text-sm text-muted-foreground">Updates apply to your account only.</p>
+          </CardHeader>
+          <CardContent>
+            <form key={JSON.stringify(settings)} className="space-y-6" onSubmit={handleSubmit}>
+              <section className="grid gap-4 sm:grid-cols-2" aria-label="Regional preferences">
+                <div className="space-y-2">
+                  <Label htmlFor="currency">Currency</Label>
+                  <Input id="currency" name="currency" value={settings.currency || 'INR'} className="h-11" readOnly />
+                  <p className="text-xs text-muted-foreground">The current account ledger supports INR.</p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="timezone">Timezone</Label>
+                  <select
+                    id="timezone"
+                    name="timezone"
+                    defaultValue={settings.timezone || 'Asia/Kolkata'}
+                    className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                  >
+                    {!commonTimezones.includes(settings.timezone) && (
+                      <option value={settings.timezone}>{settings.timezone}</option>
+                    )}
+                    {commonTimezones.map((timezone) => (
+                      <option key={timezone} value={timezone}>{timezone}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="dateFormat">Date format</Label>
+                  <select
+                    id="dateFormat"
+                    name="dateFormat"
+                    defaultValue={settings.date_format || 'DD-MM-YYYY'}
+                    className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                  >
+                    {['DD-MM-YYYY', 'MM-DD-YYYY', 'YYYY-MM-DD'].map((format) => (
+                      <option key={format} value={format}>{format}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="theme">Theme</Label>
+                  <select
+                    id="theme"
+                    name="theme"
+                    defaultValue={settings.theme || 'system'}
+                    className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                  >
+                    {['system', 'light', 'dark'].map((theme) => (
+                      <option key={theme} value={theme}>{theme[0].toUpperCase() + theme.slice(1)}</option>
+                    ))}
+                  </select>
+                </div>
+              </section>
+
+              <section className="grid gap-4 border-t pt-5 sm:grid-cols-2" aria-label="Salary cycle preferences">
+                <div className="space-y-2">
+                  <Label htmlFor="salaryDay">Usual salary day</Label>
+                  <Input id="salaryDay" name="salaryDay" type="number" min="1" max="31" defaultValue={settings.salary_day ?? 1} className="h-11" required />
+                  <p className="text-xs text-muted-foreground">A reminder/default for the day your salary arrives.</p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="cycleDuration">Default cycle length (days)</Label>
+                  <Input id="cycleDuration" name="cycleDuration" type="number" min="1" max="366" defaultValue={settings.cycle_duration ?? 30} className="h-11" required />
+                </div>
+              </section>
+
+              <section className="space-y-4 border-t pt-5" aria-label="Notifications and budgeting">
+                <div className="space-y-2">
+                  <Label htmlFor="budgetAlertThreshold">Budget alert threshold (%)</Label>
+                  <Input
+                    id="budgetAlertThreshold"
+                    name="budgetAlertThreshold"
+                    type="number"
+                    min="1"
+                    max="100"
+                    defaultValue={settings.budget_alert_threshold ?? 80}
+                    className="h-11 sm:max-w-xs"
+                    required
+                  />
+                </div>
+                <label className="flex min-h-11 items-center gap-3 text-sm">
+                  <input type="checkbox" name="autoCarryForward" defaultChecked={settings.auto_carry_forward === true} />
+                  Carry a cycle's closing balance into the next cycle by default
+                </label>
+                <label className="flex min-h-11 items-center gap-3 text-sm">
+                  <input type="checkbox" name="notificationsEnabled" defaultChecked={settings.notifications_enabled === true} />
+                  Enable budget and cycle notifications
+                </label>
+              </section>
+
+              <Button className="min-h-11 w-full sm:w-auto" type="submit" disabled={saveMutation.isPending}>
+                {saveMutation.isPending
+                  ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                  : <Save className="size-4" aria-hidden="true" />}
+                {saveMutation.isPending ? 'Saving settings…' : 'Save settings'}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+    </main>
+  )
+}

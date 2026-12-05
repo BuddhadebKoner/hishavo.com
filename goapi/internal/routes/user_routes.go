@@ -29,3 +29,53 @@ func RegisterUserRoutes(
 	r.With(requireAuth).Get("/users/me", userHandler.Me)
 	r.With(requireAuth).Put("/users/me/password", userHandler.ChangePassword)
 }
+
+func RegisterCycleRoutes(
+	r chi.Router,
+	cycleHandler *handlers.CycleHandler,
+	requireAuth func(http.Handler) http.Handler,
+) {
+	r.With(requireAuth).Get("/cycles/active", cycleHandler.GetActive)
+	r.With(requireAuth).Get("/cycles", cycleHandler.List)
+	r.With(requireAuth).Post("/cycles", cycleHandler.Create)
+	r.With(requireAuth).Get("/cycles/{id}", cycleHandler.Get)
+	r.With(requireAuth).Put("/cycles/{id}", cycleHandler.Update)
+	r.With(requireAuth).Post("/cycles/{id}/close", cycleHandler.Close)
+}
+
+func RegisterAccountRoutes(
+	r chi.Router,
+	accountHandler *handlers.AccountHandler,
+	requireAuth func(http.Handler) http.Handler,
+) {
+	r.With(requireAuth).Get("/accounts", accountHandler.List)
+	r.With(requireAuth).Post("/accounts", accountHandler.Create)
+	r.With(requireAuth).Get("/accounts/{id}", accountHandler.Get)
+	r.With(requireAuth).Get("/accounts/{id}/transactions", accountHandler.Transactions)
+	r.With(requireAuth).Post("/accounts/transfer", accountHandler.Transfer)
+}
+
+func RegisterTransactionRoutes(
+	r chi.Router,
+	transactionHandler *handlers.TransactionHandler,
+	requireAuth func(http.Handler) http.Handler,
+) {
+	r.With(requireAuth).Get("/transactions", transactionHandler.List)
+	r.With(requireAuth).Get("/transactions/{id}", transactionHandler.Get)
+}
+
+func RegisterCategoryRoutes(
+	r chi.Router,
+	categoryHandler *handlers.CategoryHandler,
+	requireAuth func(http.Handler) http.Handler,
+) {
+	r.With(requireAuth).Get("/categories", categoryHandler.List)
+}
+
+func RegisterSettingsRoutes(
+	r chi.Router,
+	settingsHandler *handlers.SettingsHandler,
+	requireAuth func(http.Handler) http.Handler,
+) {
+	r.With(requireAuth).Get("/settings", settingsHandler.Get)
+}

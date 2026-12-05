@@ -1,6 +1,6 @@
 # GoAPI Data Model Analysis
 
-This document describes the ten GORM models currently passed to `AutoMigrate` by the Go API. The application uses PostgreSQL through GORM; the schema below reflects the Go model definitions rather than the separate, broader product design documents.
+This document describes the eleven GORM models currently passed to `AutoMigrate` by the Go API. The application uses PostgreSQL through GORM; the schema below reflects the Go model definitions rather than the separate, broader product design documents.
 
 ## Database Configuration
 
@@ -14,7 +14,7 @@ The API uses the default GORM naming strategy, so model names map to plural snak
 
 | Service | Tables owned | ORM | Caching | Notes |
 |---|---|---|---|---|
-| Go API | `users`, `salary_cycles`, `accounts`, `categories`, `transactions`, `budget_allocations`, `financial_goals`, `goal_contributions`, `user_settings`, `cycle_summaries` | GORM | None found | All models are in the same Go module and use the same PostgreSQL connection. |
+| Go API | `users`, `user_sessions`, `salary_cycles`, `accounts`, `categories`, `transactions`, `budget_allocations`, `financial_goals`, `goal_contributions`, `user_settings`, `cycle_summaries` | GORM | None found | All models are in the same Go module and use the same PostgreSQL connection. |
 
 ## Entity Model
 
@@ -41,6 +41,7 @@ Types below are Go field types. `gorm.Model` fields are listed once above and ap
 | Field | Type | Database behavior |
 |---|---|---|
 | `UserID` | `uint` | Not null, indexed |
+| `AccountID` | `*uint` | Nullable, indexed; account receiving the salary deposit |
 | `Name` | `string` | `varchar(100)` |
 | `StartDate` | `time.Time` | `date`, not null |
 | `EndDate` | `time.Time` | `date`, not null |
@@ -48,6 +49,7 @@ Types below are Go field types. `gorm.Model` fields are listed once above and ap
 | `CarryForward` | `int64` | Default `0` |
 | `Status` | `string` | `varchar(20)`, default `active`, not null, indexed |
 | `ClosedAt` | `*time.Time` | Nullable timestamp |
+| `Account` | `Account` | Belongs to the salary deposit account through `AccountID` |
 | `Allocations` | `[]BudgetAllocation` | Has-many using `BudgetAllocation.CycleID` |
 | `Transactions` | `[]Transaction` | Has-many using `Transaction.CycleID` |
 | `Summary` | `*CycleSummary` | Has-one using `CycleSummary.CycleID` |
@@ -82,7 +84,7 @@ Types below are Go field types. `gorm.Model` fields are listed once above and ap
 | Field | Type | Database behavior |
 |---|---|---|
 | `UserID` | `uint` | Not null, indexed |
-| `CycleID` | `uint` | Not null, indexed |
+| `CycleID` | `*uint` | Nullable, indexed; opening-balance and account-transfer transactions are not cycle-bound |
 | `AccountID` | `uint` | Not null, indexed |
 | `CategoryID` | `*uint` | Nullable |
 | `Type` | `string` | `varchar(20)`, not null, indexed |
@@ -90,6 +92,8 @@ Types below are Go field types. `gorm.Model` fields are listed once above and ap
 | `Note` | `string` | `varchar(500)` |
 | `Date` | `time.Time` | Not null, indexed |
 | `TransferID` | `*string` | Nullable, `varchar(36)`, indexed |
+| `TransferDirection` | `string` | `varchar(3)`; `out` or `in` for paired account transfers |
+| `IsCycleSalary` | `bool` | Not null, default `false`; marks salary deposits so cycle totals do not double-count them |
 | `Cycle` | `SalaryCycle` | Belongs to cycle through `CycleID` |
 | `Account` | `Account` | Belongs to account through `AccountID` |
 | `Category` | `Category` | Belongs to optional category through `CategoryID` |
@@ -159,6 +163,7 @@ The `User` model declares reverse associations for cycles, accounts, categories,
 erDiagram
     User ||--o{ SalaryCycle : "owns"
     User ||--o{ Account : "owns"
+    Account ||--o{ SalaryCycle : "funds"
     User ||--o{ Category : "owns"
     User ||--o{ Transaction : "records"
     User ||--o{ FinancialGoal : "sets"

@@ -185,7 +185,7 @@ func (h *UserHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(request.CurrentPassword)); err != nil {
-		writeErrorResponse(w, http.StatusUnauthorized, "current password is incorrect")
+		writeErrorResponse(w, http.StatusBadRequest, "current password is incorrect")
 		return
 	}
 
