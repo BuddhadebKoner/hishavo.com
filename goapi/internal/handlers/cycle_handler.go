@@ -29,6 +29,10 @@ type cycleRepository interface {
 	CreateActive(cycle *models.SalaryCycle, accountID uint) error
 	GetActiveByUser(userID uint) (models.SalaryCycle, repository.CycleMetrics, error)
 	GetByUserID(userID, cycleID uint) (models.SalaryCycle, repository.CycleMetrics, error)
+	ListAllocations(userID, cycleID uint) ([]repository.CycleAllocation, repository.CycleMetrics, error)
+	ListDailyActivity(userID, cycleID uint, timezone string) ([]repository.CycleDayActivity, error)
+	ListCategoryBudgets(userID, cycleID uint) ([]repository.CycleCategoryBudget, error)
+	SetAllocation(userID, cycleID uint, allocation repository.CycleAllocation) (repository.CycleMetrics, error)
 	UpdateByUserID(userID, cycleID uint, update repository.CycleUpdate) (models.SalaryCycle, error)
 	CloseByUserID(userID, cycleID uint, carryForward bool, nextCycle *models.SalaryCycle) (repository.CycleCloseResult, error)
 }
@@ -61,16 +65,23 @@ type cycleSummaryResponse struct {
 	CarryForward   int64 `json:"carry_forward"`
 }
 
+type salaryCycleListItem struct {
+	salaryCycleResponse
+	Summary *cycleSummaryResponse `json:"summary,omitempty"`
+}
+
 type salaryCycleDetailsResponse struct {
 	salaryCycleResponse
-	TotalIncome    int64                 `json:"total_income"`
-	TotalExpense   int64                 `json:"total_expense"`
-	TotalAllocated int64                 `json:"total_allocated"`
-	Unallocated    int64                 `json:"unallocated"`
-	ElapsedDays    int                   `json:"elapsed_days"`
-	RemainingDays  int                   `json:"remaining_days"`
-	Progress       int                   `json:"progress_percent"`
-	Summary        *cycleSummaryResponse `json:"summary,omitempty"`
+	TotalIncome          int64                 `json:"total_income"`
+	TotalExpense         int64                 `json:"total_expense"`
+	SavingsContributions int64                 `json:"savings_contributions,omitempty"`
+	SpentToDate          int64                 `json:"spent_to_date"`
+	TotalAllocated       int64                 `json:"total_allocated"`
+	Unallocated          int64                 `json:"unallocated"`
+	ElapsedDays          int                   `json:"elapsed_days"`
+	RemainingDays        int                   `json:"remaining_days"`
+	Progress             int                   `json:"progress_percent"`
+	Summary              *cycleSummaryResponse `json:"summary,omitempty"`
 }
 
 type cycleCloseResponse struct {
@@ -121,9 +132,14 @@ func (h *CycleHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	data := make([]salaryCycleResponse, 0, len(cycles))
+	data := make([]salaryCycleListItem, 0, len(cycles))
 	for _, cycle := range cycles {
-		data = append(data, cycleResponse(cycle))
+		item := salaryCycleListItem{salaryCycleResponse: cycleResponse(cycle)}
+		if cycle.Summary != nil {
+			summary := cycleSummaryFromModel(*cycle.Summary)
+			item.Summary = &summary
+		}
+		data = append(data, item)
 	}
 	meta := struct {
 		Total   int64 `json:"total"`
@@ -481,13 +497,7 @@ func (h *CycleHandler) Close(w http.ResponseWriter, r *http.Request) {
 	response := cycleCloseResponse{}
 	response.ClosedCycle.ID = result.Cycle.ID
 	response.ClosedCycle.Status = result.Cycle.Status
-	response.ClosedCycle.Summary = cycleSummaryResponse{
-		TotalIncome:    result.Summary.TotalIncome,
-		TotalExpense:   result.Summary.TotalExpense,
-		TotalSavings:   result.Summary.TotalSavings,
-		ClosingBalance: result.Summary.ClosingBalance,
-		CarryForward:   result.Summary.CarryForward,
-	}
+	response.ClosedCycle.Summary = cycleSummaryFromModel(result.Summary)
 	if result.NextCycle != nil {
 		next := cycleResponse(*result.NextCycle)
 		response.NextCycle = &next
@@ -511,26 +521,33 @@ func cycleResponse(cycle models.SalaryCycle) salaryCycleResponse {
 	}
 }
 
+func cycleSummaryFromModel(summary models.CycleSummary) cycleSummaryResponse {
+	return cycleSummaryResponse{
+		TotalIncome:    summary.TotalIncome,
+		TotalExpense:   summary.TotalExpense,
+		TotalSavings:   summary.TotalSavings,
+		ClosingBalance: summary.ClosingBalance,
+		CarryForward:   summary.CarryForward,
+	}
+}
+
 func cycleDetailsResponse(cycle models.SalaryCycle, metrics repository.CycleMetrics, now time.Time, location *time.Location) salaryCycleDetailsResponse {
 	elapsedDays, remainingDays, progress := cycleProgress(cycle, now, location)
 	response := salaryCycleDetailsResponse{
-		salaryCycleResponse: cycleResponse(cycle),
-		TotalIncome:         metrics.TotalIncome,
-		TotalExpense:        metrics.TotalExpense,
-		TotalAllocated:      metrics.TotalAllocated,
-		Unallocated:         metrics.Unallocated,
-		ElapsedDays:         elapsedDays,
-		RemainingDays:       remainingDays,
-		Progress:            progress,
+		salaryCycleResponse:  cycleResponse(cycle),
+		TotalIncome:          metrics.TotalIncome,
+		TotalExpense:         metrics.TotalExpense,
+		SavingsContributions: metrics.SavingsContributions,
+		SpentToDate:          metrics.SpentToDate,
+		TotalAllocated:       metrics.TotalAllocated,
+		Unallocated:          metrics.Unallocated,
+		ElapsedDays:          elapsedDays,
+		RemainingDays:        remainingDays,
+		Progress:             progress,
 	}
 	if cycle.Summary != nil {
-		response.Summary = &cycleSummaryResponse{
-			TotalIncome:    cycle.Summary.TotalIncome,
-			TotalExpense:   cycle.Summary.TotalExpense,
-			TotalSavings:   cycle.Summary.TotalSavings,
-			ClosingBalance: cycle.Summary.ClosingBalance,
-			CarryForward:   cycle.Summary.CarryForward,
-		}
+		summary := cycleSummaryFromModel(*cycle.Summary)
+		response.Summary = &summary
 	}
 	return response
 }

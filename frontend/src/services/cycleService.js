@@ -35,3 +35,20 @@ export async function closeCycle(id, options) {
   const response = await api.post(`/cycles/${id}/close`, options)
   return response.data
 }
+
+export async function listCycleAllocations(id) {
+  const response = await api.get(`/cycles/${id}/allocations`)
+  return response.data
+}
+
+export async function setCycleAllocation(id, allocation) {
+  const response = await api.post(`/cycles/${id}/allocations`, allocation)
+  return response.data
+}
+
+export async function getCycleDailyActivity(id, timezone) {
+  const response = await api.get(`/cycles/${id}/daily-activity`, {
+    headers: { 'X-Timezone': timezone },
+  })
+  return response.data
+}

@@ -41,6 +41,10 @@ func RegisterCycleRoutes(
 	r.With(requireAuth).Get("/cycles/{id}", cycleHandler.Get)
 	r.With(requireAuth).Put("/cycles/{id}", cycleHandler.Update)
 	r.With(requireAuth).Post("/cycles/{id}/close", cycleHandler.Close)
+	r.With(requireAuth).Get("/cycles/{id}/allocations", cycleHandler.ListAllocations)
+	r.With(requireAuth).Post("/cycles/{id}/allocations", cycleHandler.SetAllocation)
+	r.With(requireAuth).Get("/cycles/{id}/daily-activity", cycleHandler.ListDailyActivity)
+	r.With(requireAuth).Get("/cycles/{id}/budget-vs-actual", cycleHandler.ListCategoryBudgets)
 }
 
 func RegisterAccountRoutes(
@@ -61,6 +65,7 @@ func RegisterTransactionRoutes(
 	requireAuth func(http.Handler) http.Handler,
 ) {
 	r.With(requireAuth).Get("/transactions", transactionHandler.List)
+	r.With(requireAuth).Post("/transactions", transactionHandler.Create)
 	r.With(requireAuth).Get("/transactions/{id}", transactionHandler.Get)
 }
 
@@ -70,6 +75,7 @@ func RegisterCategoryRoutes(
 	requireAuth func(http.Handler) http.Handler,
 ) {
 	r.With(requireAuth).Get("/categories", categoryHandler.List)
+	r.With(requireAuth).Post("/categories", categoryHandler.Create)
 }
 
 func RegisterSettingsRoutes(
@@ -78,4 +84,5 @@ func RegisterSettingsRoutes(
 	requireAuth func(http.Handler) http.Handler,
 ) {
 	r.With(requireAuth).Get("/settings", settingsHandler.Get)
+	r.With(requireAuth).Put("/settings", settingsHandler.Update)
 }

@@ -8,9 +8,7 @@ export async function getCategoryBreakdown(cycleId) {
 }
 
 export async function getBudgetVsActual(cycleId) {
-  const response = await api.get('/analytics/budget-vs-actual', {
-    params: { cycle_id: cycleId },
-  })
+  const response = await api.get(`/cycles/${cycleId}/budget-vs-actual`)
   return response.data
 }
 

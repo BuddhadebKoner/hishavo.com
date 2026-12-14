@@ -1,7 +1,8 @@
 import { useMutation } from '@tanstack/react-query'
-import { LoaderCircle } from 'lucide-react'
+import { LoaderCircle, UserPlus } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
+import PageHeader from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -13,7 +14,7 @@ export default function RegisterPage() {
   const { register } = useAuth()
   const registerMutation = useMutation({
     mutationFn: ({ name, email, password }) => register(name, email, password),
-    onSuccess: () => navigate('/dashboard', { replace: true }),
+    onSuccess: () => navigate('/home', { replace: true }),
     onError: (error) => {
       toast.error(error.response?.data?.msg || 'Unable to register. Please try again.')
     },
@@ -38,9 +39,8 @@ export default function RegisterPage() {
 
   return (
     <Card className="w-full">
-      <CardHeader className="space-y-1">
-        <h1 className="text-2xl font-semibold">Create account</h1>
-        <p className="text-sm text-muted-foreground">Register to get started.</p>
+      <CardHeader>
+        <PageHeader icon={UserPlus} title="Create account" />
       </CardHeader>
       <CardContent>
         <form className="space-y-4" onSubmit={handleSubmit}>
@@ -87,7 +87,7 @@ export default function RegisterPage() {
               required
             />
           </div>
-          <Button className="min-h-11 w-full" type="submit" disabled={registerMutation.isPending}>
+          <Button className="h-12 w-full rounded-xl" type="submit" disabled={registerMutation.isPending}>
             {registerMutation.isPending && (
               <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
             )}
@@ -98,7 +98,7 @@ export default function RegisterPage() {
       <CardFooter className="justify-center border-t py-4">
         <p className="text-center text-sm text-muted-foreground">
           Already have an account?{' '}
-          <Link className="font-medium text-foreground underline" to="/login">Login</Link>
+          <Link className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4" to="/login">Sign in</Link>
         </p>
       </CardFooter>
     </Card>

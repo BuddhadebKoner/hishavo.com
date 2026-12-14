@@ -140,7 +140,7 @@ func (h *AccountHandler) Create(w http.ResponseWriter, r *http.Request) {
 		OpeningBalance int64  `json:"opening_balance"`
 		Currency       string `json:"currency"`
 	}
-	if err := decodeAccountJSON(w, r, &request); err != nil {
+	if err := decodeJSONBody(w, r, &request); err != nil {
 		writeErrorResponse(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
@@ -196,7 +196,7 @@ func (h *AccountHandler) Transfer(w http.ResponseWriter, r *http.Request) {
 		Note          string `json:"note"`
 		Date          string `json:"date"`
 	}
-	if err := decodeAccountJSON(w, r, &request); err != nil {
+	if err := decodeJSONBody(w, r, &request); err != nil {
 		writeErrorResponse(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
@@ -342,7 +342,7 @@ func accountResponseFromModel(account models.Account) accountResponse {
 	}
 }
 
-func decodeAccountJSON(w http.ResponseWriter, r *http.Request, destination any) error {
+func decodeJSONBody(w http.ResponseWriter, r *http.Request, destination any) error {
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()

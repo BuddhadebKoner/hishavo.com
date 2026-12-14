@@ -27,6 +27,9 @@
     --color-destructive: var(--destructive);
     --color-accent-foreground: var(--accent-foreground);
     --color-accent: var(--accent);
+    --color-selection: var(--selection);
+    --color-selection-border: var(--selection-border);
+    --color-selection-surface: var(--selection-surface);
     --color-muted-foreground: var(--muted-foreground);
     --color-muted: var(--muted);
     --color-secondary-foreground: var(--secondary-foreground);
@@ -63,6 +66,9 @@
     --muted-foreground: oklch(0.556 0 0);
     --accent: oklch(0.97 0 0);
     --accent-foreground: oklch(0.205 0 0);
+    --selection: oklch(0.43 0.17 252);
+    --selection-border: oklch(0.55 0.2 252);
+    --selection-surface: oklch(0.96 0.025 252);
     --destructive: oklch(0.577 0.245 27.325);
     --border: oklch(0.922 0 0);
     --input: oklch(0.922 0 0);
@@ -98,6 +104,9 @@
     --muted-foreground: oklch(0.708 0 0);
     --accent: oklch(0.269 0 0);
     --accent-foreground: oklch(0.985 0 0);
+    --selection: oklch(0.79 0.12 250);
+    --selection-border: oklch(0.65 0.19 252);
+    --selection-surface: oklch(0.25 0.04 252);
     --destructive: oklch(0.704 0.191 22.216);
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 15%);
@@ -127,4 +136,58 @@
   html {
     @apply font-sans;
     }
+}
+
+@layer components {
+  .finance-page {
+    @apply mx-auto w-full max-w-5xl space-y-5 px-4 pt-4 pb-6;
+  }
+
+  .finance-select {
+    @apply h-11 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-base text-foreground outline-none;
+  }
+
+  .finance-select:focus-visible {
+    @apply border-ring ring-2 ring-ring/50;
+  }
+
+  .finance-select:disabled {
+    @apply opacity-50;
+  }
+
+  .finance-status {
+    @apply rounded-xl border border-dashed bg-muted/30 p-4 text-sm text-muted-foreground;
+  }
+
+  .finance-dialog {
+    @apply fixed inset-x-0 bottom-0 m-0 w-full max-w-none overflow-y-auto overscroll-contain rounded-t-2xl border border-b-0 bg-background p-0 text-foreground;
+    max-height: calc(100dvh - max(1rem, env(safe-area-inset-top)));
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .finance-dialog::backdrop {
+    background: rgb(0 0 0 / 50%);
+  }
+
+  @media (width >= 40rem) {
+    .finance-page {
+      @apply px-6 pt-6;
+    }
+  }
+
+  @media (width >= 48rem) {
+    .finance-page {
+      @apply space-y-6;
+    }
+
+    .finance-select {
+      @apply text-sm;
+    }
+
+    .finance-dialog {
+      @apply inset-0 m-auto max-w-lg rounded-2xl border-b pb-0;
+      max-height: calc(100dvh - 2rem);
+      width: calc(100% - 2rem);
+    }
+  }
 }

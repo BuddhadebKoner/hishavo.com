@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { LoaderCircle, LockKeyhole, X } from 'lucide-react'
+import { ChevronRight, LoaderCircle, LockKeyhole, TrendingUp, UserRound, X } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
+import ActiveCycleActivity from '@/components/ActiveCycleActivity'
+import PageHeader from '@/components/PageHeader'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -56,63 +59,71 @@ export default function DashboardPage() {
   }
 
   return (
-    <main className="mx-auto grid max-w-5xl gap-6 p-4 sm:p-6 md:grid-cols-2">
-      <Card>
-        <CardHeader>
-          <h1 className="text-xl font-semibold">Your profile</h1>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div>
-            <p className="text-sm text-muted-foreground">Name</p>
-            <p className="font-medium">{user?.name}</p>
-          </div>
-          <div>
-            <p className="text-sm text-muted-foreground">Email</p>
-            <p className="font-medium">{user?.email}</p>
-          </div>
-          {user?.created_at && (
+    <main className="finance-page">
+      <PageHeader icon={TrendingUp} title="Dashboard" description="Track actual spending against your cycle plan." action={(
+        <Link to="/analysis" className={buttonVariants({ variant: 'outline', className: 'min-h-11 gap-2 rounded-xl' })}>
+          Detailed analysis <ChevronRight aria-hidden="true" />
+        </Link>
+      )} />
+      <div className="grid gap-4 md:grid-cols-2">
+        <ActiveCycleActivity />
+        <Card>
+          <CardHeader>
+            <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight"><UserRound className="size-5" aria-hidden="true" /> Your profile</h2>
+          </CardHeader>
+          <CardContent className="space-y-3">
             <div>
-              <p className="text-sm text-muted-foreground">Member since</p>
-              <p className="font-medium">
-                {new Date(user.created_at).toLocaleDateString()}
-              </p>
+              <p className="text-sm text-muted-foreground">Name</p>
+              <p className="font-medium [overflow-wrap:anywhere]">{user?.name}</p>
             </div>
-          )}
-        </CardContent>
-      </Card>
+            <div>
+              <p className="text-sm text-muted-foreground">Email</p>
+              <p className="font-medium [overflow-wrap:anywhere]">{user?.email}</p>
+            </div>
+            {user?.created_at && (
+              <div>
+                <p className="text-sm text-muted-foreground">Member since</p>
+                <p className="font-medium">
+                  {new Date(user.created_at).toLocaleDateString()}
+                </p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
 
-      <Card>
-        <CardHeader>
-          <h2 className="text-xl font-semibold">Password and security</h2>
-          <p className="text-sm text-muted-foreground">
-            Update your password securely.
-          </p>
-        </CardHeader>
-        <CardContent>
-          <Button
-            className="min-h-11"
-            variant="outline"
-            onClick={() => setPasswordDialogOpen(true)}
-          >
-            <LockKeyhole className="size-4" aria-hidden="true" />
-            Change password
-          </Button>
-        </CardContent>
-      </Card>
+        <Card>
+          <CardHeader>
+            <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight"><LockKeyhole className="size-5" aria-hidden="true" /> Password and security</h2>
+            <p className="text-sm text-muted-foreground">
+              Update your password securely.
+            </p>
+          </CardHeader>
+          <CardContent>
+            <Button
+              className="min-h-11 rounded-xl"
+              variant="outline"
+              onClick={() => setPasswordDialogOpen(true)}
+            >
+              <LockKeyhole className="size-4" aria-hidden="true" />
+              Change password
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
 
       <dialog
         ref={passwordDialogRef}
         aria-labelledby="change-password-title"
-        className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-xl border bg-background p-0 text-foreground shadow-xl backdrop:bg-black/50"
+        className="finance-dialog"
         onClose={() => setPasswordDialogOpen(false)}
         onClick={(event) => {
           if (event.target === event.currentTarget) passwordDialogRef.current?.close()
         }}
       >
-        <Card className="border-0 shadow-none ring-0">
-          <CardHeader className="flex-row items-start justify-between gap-4">
+        <Card className="rounded-none border-0 bg-background">
+          <CardHeader className="flex items-start justify-between gap-4">
             <div>
-              <h2 id="change-password-title" className="text-xl font-semibold">
+              <h2 id="change-password-title" className="text-lg font-semibold tracking-tight">
                 Change password
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -165,7 +176,7 @@ export default function DashboardPage() {
                 />
               </div>
               <Button
-                className="min-h-11 w-full"
+                className="h-12 w-full rounded-xl"
                 type="submit"
                 disabled={passwordMutation.isPending}
               >

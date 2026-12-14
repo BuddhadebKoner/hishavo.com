@@ -1,8 +1,9 @@
 import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTheme } from 'next-themes'
-import { LoaderCircle, Save } from 'lucide-react'
+import { Bell, CalendarDays, LoaderCircle, Save, Settings } from 'lucide-react'
 import { toast } from 'sonner'
+import PageHeader from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -63,13 +64,8 @@ export default function SettingsPage() {
   }
 
   return (
-    <main className="mx-auto max-w-3xl space-y-6 p-4 sm:p-6">
-      <header>
-        <h1 className="text-2xl font-semibold">Settings</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Configure your currency, cycle defaults, alerts, and display preferences.
-        </p>
-      </header>
+    <main className="finance-page max-w-3xl">
+      <PageHeader icon={Settings} title="Settings" description="Manage your account preferences." />
 
       {settingsQuery.isPending && (
         <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
@@ -85,8 +81,7 @@ export default function SettingsPage() {
       {settings && (
         <Card>
           <CardHeader>
-            <h2 className="font-semibold">Preferences</h2>
-            <p className="text-sm text-muted-foreground">Updates apply to your account only.</p>
+            <h2 className="text-lg font-semibold tracking-tight">Regional and display preferences</h2>
           </CardHeader>
           <CardContent>
             <form key={JSON.stringify(settings)} className="space-y-6" onSubmit={handleSubmit}>
@@ -102,7 +97,7 @@ export default function SettingsPage() {
                     id="timezone"
                     name="timezone"
                     defaultValue={settings.timezone || 'Asia/Kolkata'}
-                    className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                    className="finance-select"
                   >
                     {!commonTimezones.includes(settings.timezone) && (
                       <option value={settings.timezone}>{settings.timezone}</option>
@@ -118,7 +113,7 @@ export default function SettingsPage() {
                     id="dateFormat"
                     name="dateFormat"
                     defaultValue={settings.date_format || 'DD-MM-YYYY'}
-                    className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                    className="finance-select"
                   >
                     {['DD-MM-YYYY', 'MM-DD-YYYY', 'YYYY-MM-DD'].map((format) => (
                       <option key={format} value={format}>{format}</option>
@@ -131,7 +126,7 @@ export default function SettingsPage() {
                     id="theme"
                     name="theme"
                     defaultValue={settings.theme || 'system'}
-                    className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                    className="finance-select"
                   >
                     {['system', 'light', 'dark'].map((theme) => (
                       <option key={theme} value={theme}>{theme[0].toUpperCase() + theme.slice(1)}</option>
@@ -140,7 +135,8 @@ export default function SettingsPage() {
                 </div>
               </section>
 
-              <section className="grid gap-4 border-t pt-5 sm:grid-cols-2" aria-label="Salary cycle preferences">
+              <section className="grid gap-4 border-t pt-5 sm:grid-cols-2" aria-labelledby="cycle-preferences">
+                <h2 id="cycle-preferences" className="flex items-center gap-2 text-base font-semibold tracking-tight sm:col-span-2"><CalendarDays className="size-5" aria-hidden="true" /> Salary cycles</h2>
                 <div className="space-y-2">
                   <Label htmlFor="salaryDay">Usual salary day</Label>
                   <Input id="salaryDay" name="salaryDay" type="number" min="1" max="31" defaultValue={settings.salary_day ?? 1} className="h-11" required />
@@ -152,7 +148,8 @@ export default function SettingsPage() {
                 </div>
               </section>
 
-              <section className="space-y-4 border-t pt-5" aria-label="Notifications and budgeting">
+              <section className="space-y-4 border-t pt-5" aria-labelledby="notification-preferences">
+                <h2 id="notification-preferences" className="flex items-center gap-2 text-base font-semibold tracking-tight"><Bell className="size-5" aria-hidden="true" /> Notifications and budgeting</h2>
                 <div className="space-y-2">
                   <Label htmlFor="budgetAlertThreshold">Budget alert threshold (%)</Label>
                   <Input
@@ -166,17 +163,17 @@ export default function SettingsPage() {
                     required
                   />
                 </div>
-                <label className="flex min-h-11 items-center gap-3 text-sm">
-                  <input type="checkbox" name="autoCarryForward" defaultChecked={settings.auto_carry_forward === true} />
+                <label className="flex min-h-11 items-center gap-3 rounded-xl border bg-muted/30 px-3 py-2 text-sm">
+                  <input type="checkbox" name="autoCarryForward" className="size-4 shrink-0 accent-primary" defaultChecked={settings.auto_carry_forward === true} />
                   Carry a cycle's closing balance into the next cycle by default
                 </label>
-                <label className="flex min-h-11 items-center gap-3 text-sm">
-                  <input type="checkbox" name="notificationsEnabled" defaultChecked={settings.notifications_enabled === true} />
+                <label className="flex min-h-11 items-center gap-3 rounded-xl border bg-muted/30 px-3 py-2 text-sm">
+                  <input type="checkbox" name="notificationsEnabled" className="size-4 shrink-0 accent-primary" defaultChecked={settings.notifications_enabled === true} />
                   Enable budget and cycle notifications
                 </label>
               </section>
 
-              <Button className="min-h-11 w-full sm:w-auto" type="submit" disabled={saveMutation.isPending}>
+              <Button className="h-12 w-full rounded-xl px-4 sm:w-auto" type="submit" disabled={saveMutation.isPending}>
                 {saveMutation.isPending
                   ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
                   : <Save className="size-4" aria-hidden="true" />}

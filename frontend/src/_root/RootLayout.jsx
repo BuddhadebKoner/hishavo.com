@@ -1,27 +1,65 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import {
+  ArrowLeftRight,
+  CalendarDays,
+  ChartNoAxesColumnIncreasing,
   ChartNoAxesCombined,
+  Grid2X2,
+  History,
+  House,
+  Landmark,
   LayoutDashboard,
   LogOut,
   Menu,
+  Plus,
   ReceiptText,
   Settings,
   Tags,
-  Wallet,
-  WalletCards,
+  TrendingUp,
   X,
 } from 'lucide-react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useMatch, useNavigate } from 'react-router-dom'
+import FinanceActionDialog from '@/components/FinanceActionDialog'
 import { Button } from '@/components/ui/button'
 import ThemeToggle from '@/components/ThemeToggle'
 import { useAuth } from '@/context/AuthContext'
 
+const allPages = [
+  { label: 'Home', to: '/home', Icon: House },
+  { label: 'Transactions', to: '/transactions', Icon: ReceiptText },
+  { label: 'Transaction history', to: '/transactions/history', Icon: History },
+  { label: 'Accounts', to: '/accounts', Icon: Landmark },
+  { label: 'Salary cycles', to: '/cycles', Icon: CalendarDays },
+  { label: 'Categories', to: '/categories', Icon: Tags },
+  { label: 'Dashboard', to: '/dashboard', Icon: LayoutDashboard },
+  { label: 'Analysis', to: '/analysis', Icon: ChartNoAxesCombined },
+  { label: 'Settings', to: '/settings', Icon: Settings },
+]
+
+const mobileNavigation = [
+  { label: 'Home', to: '/home', Icon: House },
+  { label: 'Activity', to: '/transactions', Icon: ArrowLeftRight },
+  { label: 'Add', Icon: Plus },
+  { label: 'Budget', to: '/cycles#active-budget', Icon: ChartNoAxesColumnIncreasing },
+  { label: 'Analytics', to: '/dashboard', Icon: TrendingUp },
+]
+const mobileItemClass = 'flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-lg text-[11px] font-medium leading-tight hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring motion-safe:transition-colors'
+
 export default function RootLayout() {
   const navigate = useNavigate()
+  const { key: locationKey } = useLocation()
+  const isHome = Boolean(useMatch('/home'))
   const { logout } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [panel, setPanel] = useState(null)
   const menuDialogRef = useRef(null)
+  const nextPanelId = useRef(0)
+  const activePanel = panel?.locationKey === locationKey ? panel : null
+
+  useEffect(() => {
+    setPanel((current) => current?.locationKey === locationKey ? current : null)
+  }, [locationKey])
 
   useEffect(() => {
     const dialog = menuDialogRef.current
@@ -46,38 +84,70 @@ export default function RootLayout() {
     setMenuOpen(false)
   }
 
+  function openMenu() {
+    setMenuOpen(true)
+  }
+
+  function openPanel(content, trigger = document.activeElement) {
+    setPanel({
+      ...content,
+      id: ++nextPanelId.current,
+      open: true,
+      mobile: !window.matchMedia('(min-width: 48rem)').matches,
+      trigger,
+      locationKey,
+    })
+  }
+
+  function openTransaction(type = 'expense', category = '', trigger) {
+    openPanel({ kind: 'transaction', type, category }, trigger)
+  }
+
+  function openCategoryPicker(trigger) {
+    openPanel({ kind: 'categories' }, trigger)
+  }
+
+  function openTransactionDetails(transaction, trigger) {
+    openPanel({ kind: 'details', transaction }, trigger)
+  }
+
+  function closePanel(id) {
+    setPanel((current) => current?.id === id && current.open ? { ...current, open: false } : current)
+  }
+
   return (
-    <div className="min-h-screen">
-      <header className="flex items-center gap-3 border-b px-4 py-3">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-11"
-          aria-label="Open navigation menu"
-          aria-haspopup="dialog"
-          aria-expanded={menuOpen}
-          onClick={() => setMenuOpen(true)}
-        >
-          <Menu aria-hidden="true" />
-        </Button>
-        <Link className="font-semibold" to="/dashboard">Finance App</Link>
+    <div className="min-h-screen pt-[env(safe-area-inset-top)] pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
+      <header className={`border-b ${isHome ? 'hidden md:block' : ''}`}>
+        <div className="mx-auto flex min-w-0 max-w-5xl items-center gap-2 px-4 py-2 sm:px-6">
+          <div className="hidden md:block">
+            <Button variant="ghost" size="icon" className="size-11" aria-label="Open navigation menu" aria-haspopup="dialog" aria-expanded={menuOpen} aria-controls="all-pages" onClick={openMenu}>
+              <Menu aria-hidden="true" />
+            </Button>
+          </div>
+          <Link className="min-w-0 flex-1 font-semibold tracking-tight [overflow-wrap:anywhere]" to="/home">Finance App</Link>
+          <Button type="button" variant="ghost" className="h-11 gap-2 rounded-xl px-2 md:hidden" aria-haspopup="dialog" aria-expanded={menuOpen} aria-controls="all-pages" onClick={openMenu}>
+            <Grid2X2 className="size-4" aria-hidden="true" /> All
+          </Button>
+          <ThemeToggle />
+        </div>
       </header>
 
       <dialog
+        id="all-pages"
         ref={menuDialogRef}
         aria-labelledby="navigation-title"
-        className="fixed inset-0 m-0 h-dvh w-screen max-w-none border-0 bg-transparent p-0 text-foreground backdrop:bg-black/50"
+        className="fixed inset-0 m-auto max-h-none w-[calc(100%-2rem)] max-w-sm overflow-hidden rounded-2xl border bg-background p-0 text-foreground backdrop:bg-black/50 md:m-0 md:h-dvh md:w-screen md:max-w-none md:rounded-none md:border-0 md:bg-transparent"
         onClose={() => setMenuOpen(false)}
         onClick={(event) => {
           if (event.target === event.currentTarget) closeMenu()
         }}
       >
         <aside
-          className="flex h-full w-[min(20rem,85vw)] flex-col border-r bg-background p-5 shadow-xl"
+          className="flex max-h-[calc(100dvh_-_max(2rem,calc(env(safe-area-inset-top)_+_env(safe-area-inset-bottom))))] w-full flex-col bg-background md:h-full md:max-h-none md:w-[min(20rem,85vw)] md:border-r md:px-5 md:pt-[env(safe-area-inset-top)] md:pb-[env(safe-area-inset-bottom)]"
           onClick={(event) => event.stopPropagation()}
         >
-          <div className="mb-6 flex items-center justify-between">
-            <h2 id="navigation-title" className="text-lg font-semibold">Finance App</h2>
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b px-4 py-2 md:px-0">
+            <h2 id="navigation-title" className="text-lg font-semibold tracking-tight">All pages</h2>
             <Button
               variant="ghost"
               size="icon"
@@ -89,103 +159,27 @@ export default function RootLayout() {
             </Button>
           </div>
 
-          <nav className="flex flex-1 flex-col gap-1 overflow-y-auto" aria-label="Main navigation">
-            <NavLink
-              to="/dashboard"
-              onClick={closeMenu}
-              className={({ isActive }) =>
-                `flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium hover:bg-muted ${
-                  isActive ? 'bg-muted text-foreground' : 'text-muted-foreground'
-                }`
-              }
-            >
-              <LayoutDashboard className="size-4" aria-hidden="true" />
-              Dashboard
-            </NavLink>
-            <NavLink
-              to="/cycles"
-              onClick={closeMenu}
-              className={({ isActive }) =>
-                `flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium hover:bg-muted ${
-                  isActive ? 'bg-muted text-foreground' : 'text-muted-foreground'
-                }`
-              }
-            >
-              <WalletCards className="size-4" aria-hidden="true" />
-              Salary cycles
-            </NavLink>
-            <NavLink
-              to="/accounts"
-              onClick={closeMenu}
-              className={({ isActive }) =>
-                `flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium hover:bg-muted ${
-                  isActive ? 'bg-muted text-foreground' : 'text-muted-foreground'
-                }`
-              }
-            >
-              <Wallet className="size-4" aria-hidden="true" />
-              Accounts
-            </NavLink>
-            <NavLink
-              to="/transactions"
-              onClick={closeMenu}
-              className={({ isActive }) =>
-                `flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium hover:bg-muted ${
-                  isActive ? 'bg-muted text-foreground' : 'text-muted-foreground'
-                }`
-              }
-            >
-              <ReceiptText className="size-4" aria-hidden="true" />
-              Transactions
-            </NavLink>
-            <NavLink
-              to="/categories"
-              onClick={closeMenu}
-              className={({ isActive }) =>
-                `flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium hover:bg-muted ${
-                  isActive ? 'bg-muted text-foreground' : 'text-muted-foreground'
-                }`
-              }
-            >
-              <Tags className="size-4" aria-hidden="true" />
-              Categories
-            </NavLink>
-            <NavLink
-              to="/analysis"
-              onClick={closeMenu}
-              className={({ isActive }) =>
-                `flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium hover:bg-muted ${
-                  isActive ? 'bg-muted text-foreground' : 'text-muted-foreground'
-                }`
-              }
-            >
-              <ChartNoAxesCombined className="size-4" aria-hidden="true" />
-              Analysis
-            </NavLink>
-            <NavLink
-              to="/settings"
-              onClick={closeMenu}
-              className={({ isActive }) =>
-                `flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium hover:bg-muted ${
-                  isActive ? 'bg-muted text-foreground' : 'text-muted-foreground'
-                }`
-              }
-            >
-              <Settings className="size-4" aria-hidden="true" />
-              Settings
-            </NavLink>
+          <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-4 py-2 md:px-0" aria-label="All pages">
+            {allPages.map(({ label, to, Icon }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={to !== '/accounts'}
+                onClick={closeMenu}
+                className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring ${isActive ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'}`}
+              >
+                <Icon className="size-5 shrink-0" aria-hidden="true" />
+                {label}
+              </NavLink>
+            ))}
           </nav>
 
-          <div className="mt-auto space-y-3 border-t pt-4">
+          <div className="mt-auto shrink-0 space-y-3 border-t p-4 md:px-0">
             {logoutMutation.isError && (
               <p className="text-sm text-destructive" role="alert">
                 {logoutMutation.error.response?.data?.msg || 'Unable to sign out. Please try again.'}
               </p>
             )}
-            <div className="flex min-h-11 items-center justify-between rounded-lg px-3">
-              <span className="text-sm font-medium">Theme</span>
-              <ThemeToggle />
-            </div>
             <Button
               variant="outline"
               className="min-h-11 w-full justify-start"
@@ -199,7 +193,34 @@ export default function RootLayout() {
         </aside>
       </dialog>
 
-      <Outlet />
+      <Outlet context={{ menuOpen, openMenu, openTransaction, openCategoryPicker, openTransactionDetails }} />
+      <ScrollRestoration />
+
+      <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-30 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden">
+        <div className="mx-auto grid h-[4.5rem] max-w-lg grid-cols-5 items-center px-2">
+          {mobileNavigation.map(({ label, to, Icon }) => to ? (
+            <NavLink key={label} to={to} className={({ isActive }) => `${mobileItemClass} ${isActive ? 'text-foreground' : 'text-muted-foreground'}`}>
+              <Icon className="size-5" aria-hidden="true" />
+              {label}
+            </NavLink>
+          ) : (
+            <button key={label} type="button" aria-haspopup="dialog" className={`${mobileItemClass} cursor-pointer gap-0.5 text-muted-foreground`} onClick={(event) => openTransaction('expense', '', event.currentTarget)}>
+              <span className="grid size-12 place-items-center rounded-full bg-primary text-primary-foreground dark:bg-foreground motion-safe:active:scale-95"><Plus className="size-6" aria-hidden="true" /></span>
+              {label}
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      {activePanel && (
+        <FinanceActionDialog
+          key={activePanel.id}
+          panel={activePanel}
+          onClose={() => closePanel(activePanel.id)}
+          onClosed={() => setPanel((current) => current?.id === activePanel.id && !current.open ? null : current)}
+          onSelectCategory={(category) => setPanel((current) => ({ ...current, kind: 'transaction', type: 'expense', category }))}
+        />
+      )}
     </div>
   )
 }

@@ -1,7 +1,8 @@
 import { useMutation } from '@tanstack/react-query'
-import { LoaderCircle } from 'lucide-react'
+import { LoaderCircle, LogIn } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
+import PageHeader from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -13,7 +14,7 @@ export default function LoginPage() {
   const { login } = useAuth()
   const loginMutation = useMutation({
     mutationFn: ({ email, password }) => login(email, password),
-    onSuccess: () => navigate('/dashboard', { replace: true }),
+    onSuccess: () => navigate('/home', { replace: true }),
     onError: (error) => {
       toast.error(error.response?.data?.msg || 'Unable to log in. Please try again.')
     },
@@ -30,9 +31,8 @@ export default function LoginPage() {
 
   return (
     <Card className="w-full">
-      <CardHeader className="space-y-1">
-        <h1 className="text-2xl font-semibold">Sign in</h1>
-        <p className="text-sm text-muted-foreground">Sign in to your account.</p>
+      <CardHeader>
+        <PageHeader icon={LogIn} title="Sign in" />
       </CardHeader>
       <CardContent>
         <form className="space-y-4" onSubmit={handleSubmit}>
@@ -58,7 +58,7 @@ export default function LoginPage() {
               required
             />
           </div>
-          <Button className="min-h-11 w-full" type="submit" disabled={loginMutation.isPending}>
+          <Button className="h-12 w-full rounded-xl" type="submit" disabled={loginMutation.isPending}>
             {loginMutation.isPending && (
               <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
             )}
@@ -69,7 +69,7 @@ export default function LoginPage() {
       <CardFooter className="justify-center border-t py-4">
         <p className="text-center text-sm text-muted-foreground">
           Don&apos;t have an account?{' '}
-          <Link className="font-medium text-foreground underline" to="/register">Register</Link>
+          <Link className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4" to="/register">Register</Link>
         </p>
       </CardFooter>
     </Card>

@@ -707,6 +707,7 @@ The current API returns only categories owned by the authenticated user. With `i
 ```
 
 **Response `201`:** Created category.
+The optional `parent_id` must reference a top-level category owned by the authenticated user and have the same category type.
 
 ---
 
@@ -910,6 +911,7 @@ The current API returns only categories owned by the authenticated user. With `i
 
 **Response `201`:** Created transaction with updated account balance.  
 **Note:** Use `POST /accounts/transfer` for transfers — do not use this endpoint for transfers.
+Income and expense creation changes the selected account balance atomically with the transaction insert. The account and category must belong to the authenticated user; category type must match transaction type. An optional `cycle_id` must reference a non-closed cycle owned by the user.
 
 ---
 

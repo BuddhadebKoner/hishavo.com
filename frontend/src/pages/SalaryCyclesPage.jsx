@@ -1,11 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { LoaderCircle, Plus, WalletCards, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { CalendarDays, LoaderCircle, Plus, WalletCards } from 'lucide-react'
 import { toast } from 'sonner'
+import CycleAllocationForm, { CycleAllocationTotals } from '@/components/CycleAllocationForm'
+import PageHeader from '@/components/PageHeader'
+import ResponsiveDialog from '@/components/ResponsiveDialog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { formatCycleDate } from '@/lib/cycleBudget'
 import { Link } from 'react-router-dom'
 import { listAccounts } from '@/services/accountService'
 import {
@@ -23,6 +27,45 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
   currency: 'INR',
   maximumFractionDigits: 2,
 })
+const percentFormatter = new Intl.NumberFormat('en-IN', { style: 'percent', maximumFractionDigits: 1 })
+const dialogTitles = {
+  create: 'Create salary cycle',
+  details: 'Salary cycle details',
+  edit: 'Edit salary cycle',
+  close: 'Close salary cycle',
+  allocate: 'Allocate cycle budget',
+}
+const dialogDescriptions = {
+  create: 'Enter the salary in rupees.',
+  edit: 'Update the cycle details. Enter the salary in rupees.',
+  close: 'Review the balance and choose whether to carry it forward.',
+}
+
+function CycleMeter({ label, fraction, valueText, role, fillClass }) {
+  const width = Math.max(0, Math.min(1, fraction)) * 100
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-baseline justify-between gap-2 text-sm">
+        <span className="font-medium">{label}</span>
+        <span className="font-semibold tabular-nums">{percentFormatter.format(fraction)}</span>
+      </div>
+      <div
+        className="h-2 overflow-hidden rounded-full bg-foreground/15"
+        role={role}
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={width}
+        aria-valuetext={valueText}
+      >
+        <div className={`h-full rounded-full transition-[width] duration-200 motion-reduce:transition-none ${fillClass}`} style={{ width: `${width}%` }} />
+      </div>
+      {valueText && <p className="text-xs text-muted-foreground">{valueText}</p>}
+    </div>
+  )
+}
+
 function rupeesToPaise(value) {
   const match = value.trim().match(/^(\d+)(?:\.(\d{1,2}))?$/)
   if (!match) {
@@ -36,37 +79,16 @@ function rupeesToPaise(value) {
   return paise
 }
 
-function formatCycleDate(value) {
-  const [year, month, day] = value.split('-').map(Number)
-  return new Date(year, month - 1, day).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  })
-}
-
 export default function SalaryCyclesPage() {
   const queryClient = useQueryClient()
-  const formRef = useRef(null)
-  const editFormRef = useRef(null)
-  const dialogRef = useRef(null)
   const [status, setStatus] = useState('')
   const [page, setPage] = useState(1)
-  const [dialogMode, setDialogMode] = useState(null)
-  const [selectedCycleId, setSelectedCycleId] = useState(null)
+  const [dialog, setDialog] = useState(null)
+  const dialogMode = dialog?.mode ?? null
+  const selectedCycleId = dialog?.cycleId ?? null
   const [autoStartNext, setAutoStartNext] = useState(false)
   const [carryForward, setCarryForward] = useState(true)
-
-  useEffect(() => {
-    const dialog = dialogRef.current
-    if (!dialog) return
-
-    if (dialogMode && !dialog.open) {
-      dialog.showModal()
-    } else if (!dialogMode && dialog.open) {
-      dialog.close()
-    }
-  }, [dialogMode])
+  const allocationSaving = useIsMutating({ mutationKey: ['cycle-allocations', selectedCycleId], exact: true }) > 0
 
   const cyclesQuery = useQuery({
     queryKey: ['cycles', { status, page, perPage: pageSize }],
@@ -115,8 +137,7 @@ export default function SalaryCyclesPage() {
     mutationFn: createCycle,
     onSuccess: async () => {
       toast.success('Salary cycle created.')
-      formRef.current?.reset()
-      setDialogMode(null)
+      closeDialog()
       setPage(1)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['cycles'] }),
@@ -133,14 +154,14 @@ export default function SalaryCyclesPage() {
 
   const updateMutation = useMutation({
     mutationFn: ({ id, changes }) => updateCycle(id, changes),
-    onSuccess: async () => {
+    onSuccess: async (_, { id }) => {
       toast.success('Salary cycle updated.')
-      setDialogMode(null)
+      closeDialog()
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['cycles'] }),
         queryClient.invalidateQueries({ queryKey: ['active-cycle'] }),
         queryClient.invalidateQueries({ queryKey: ['accounts'] }),
-        queryClient.invalidateQueries({ queryKey: ['cycle', selectedCycleId] }),
+        queryClient.invalidateQueries({ queryKey: ['cycle', id] }),
       ])
     },
     onError: (error) => {
@@ -152,8 +173,7 @@ export default function SalaryCyclesPage() {
     mutationFn: ({ id, options }) => closeCycle(id, options),
     onSuccess: async () => {
       toast.success('Salary cycle closed.')
-      setDialogMode(null)
-      setSelectedCycleId(null)
+      closeDialog()
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['cycles'] }),
         queryClient.invalidateQueries({ queryKey: ['active-cycle'] }),
@@ -166,11 +186,24 @@ export default function SalaryCyclesPage() {
     },
   })
 
-  function openCycleDialog(mode, cycleId = null) {
-    setSelectedCycleId(cycleId)
+  function openCycleDialog(event, mode, cycleId = null) {
     setAutoStartNext(false)
     setCarryForward(true)
-    setDialogMode(mode)
+    setDialog({
+      mode,
+      cycleId,
+      open: true,
+      mobile: !window.matchMedia('(min-width: 48rem)').matches,
+      trigger: event.currentTarget,
+    })
+  }
+
+  function changeDialogMode(mode) {
+    setDialog((current) => current?.open ? { ...current, mode } : current)
+  }
+
+  function closeDialog() {
+    setDialog((current) => current?.open ? { ...current, open: false } : current)
   }
 
   function handleSubmit(event) {
@@ -247,83 +280,105 @@ export default function SalaryCyclesPage() {
   const meta = cyclesQuery.data?.meta
   const totalPages = Math.max(1, Math.ceil((meta?.total ?? 0) / pageSize))
   const activeCycle = activeCycleQuery.data?.data ?? null
+  const elapsedDays = activeCycle?.elapsed_days ?? 0
+  const remainingDays = activeCycle?.remaining_days ?? 0
+  const totalDays = elapsedDays + remainingDays
+  const allocatedFraction = activeCycle?.total_income > 0
+    ? activeCycle.total_allocated / activeCycle.total_income
+    : null
   const accounts = accountsQuery.data?.data ?? []
   const cycleDetails = cycleDetailsQuery.data?.data
+  const allocationCycle = activeCycle?.id === selectedCycleId
+    ? activeCycle
+    : cycles.find((cycle) => cycle.id === selectedCycleId)
 
   return (
-    <main className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
-      <section className="space-y-4">
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold">Salary cycles</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Organize your budget by salary period.
-            </p>
-          </div>
-          <Button className="min-h-11" onClick={() => openCycleDialog('create')}>
+    <main className="finance-page">
+      <section id="active-budget" className="scroll-mt-4 space-y-4">
+        <PageHeader icon={CalendarDays} title="Salary cycles" description="Plan and track your budget by salary period." action={(
+          <Button type="button" className="min-h-11 gap-2 rounded-xl" aria-haspopup="dialog" onClick={(event) => openCycleDialog(event, 'create')}>
             <Plus className="size-4" aria-hidden="true" />
             Create cycle
           </Button>
-        </header>
+        )} />
 
         {activeCycle && (
           <Card>
             <CardHeader>
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
+                <div className="min-w-0">
                   <p className="text-sm text-muted-foreground">Active cycle</p>
-                  <h2 className="text-lg font-semibold">{activeCycle.name}</h2>
+                  <h2 className="text-2xl font-bold tracking-tight [overflow-wrap:anywhere]">{activeCycle.name}</h2>
+                  <p className="text-xs text-muted-foreground">{formatCycleDate(activeCycle.start_date)} – {formatCycleDate(activeCycle.end_date)}</p>
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => openCycleDialog('details', activeCycle.id)}
-                >
-                  View details
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" className="min-h-11 rounded-xl" aria-haspopup="dialog" onClick={(event) => openCycleDialog(event, 'allocate', activeCycle.id)}>
+                    Allocate
+                  </Button>
+                  <Button type="button" variant="outline" className="min-h-11 rounded-xl" aria-haspopup="dialog" onClick={(event) => openCycleDialog(event, 'details', activeCycle.id)}>
+                    View details
+                  </Button>
+                </div>
               </div>
             </CardHeader>
-            <CardContent className="space-y-2">
-              <div className="flex justify-between gap-3 text-sm">
-                <span>{activeCycle.elapsed_days} days elapsed</span>
-                <span>{activeCycle.remaining_days} days remaining</span>
+            <CardContent className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2 sm:gap-6">
+                {totalDays > 0 && (
+                  <CycleMeter
+                    label="Cycle timeline"
+                    fraction={elapsedDays / totalDays}
+                    valueText={elapsedDays > 0
+                      ? `Day ${elapsedDays} of ${totalDays} · ${remainingDays} ${remainingDays === 1 ? 'day' : 'days'} remaining`
+                      : `Starts ${formatCycleDate(activeCycle.start_date)} · ${totalDays} days scheduled`}
+                    role="progressbar"
+                    fillClass="bg-primary"
+                  />
+                )}
+                {allocatedFraction !== null && (
+                  <CycleMeter
+                    label="Budget allocated"
+                    fraction={allocatedFraction}
+                    valueText={activeCycle.unallocated < 0
+                      ? `${currencyFormatter.format(-activeCycle.unallocated / 100)} overallocated`
+                      : undefined}
+                    role="meter"
+                    fillClass={allocatedFraction > 1 ? 'bg-destructive' : 'bg-primary'}
+                  />
+                )}
               </div>
-              <div
-                className="h-2 overflow-hidden rounded-full bg-muted"
-                role="progressbar"
-                aria-label="Cycle progress"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={activeCycle.progress_percent}
-              >
-                <div
-                  className="h-full rounded-full bg-primary"
-                  style={{ width: `${activeCycle.progress_percent}%` }}
-                />
-              </div>
-              <p className="text-sm text-muted-foreground">
-                {currencyFormatter.format(activeCycle.unallocated / 100)} unallocated
-              </p>
+              <CycleAllocationTotals
+                income={activeCycle.total_income}
+                allocated={activeCycle.total_allocated}
+                unallocated={activeCycle.unallocated}
+              />
             </CardContent>
           </Card>
         )}
+        {activeCycleQuery.isPending && <p role="status" className="finance-status">Loading the active cycle…</p>}
+        {activeCycleQuery.isError && !activeCycle && <p role="alert" className="rounded-xl border border-destructive/40 p-4 text-sm text-destructive">The active cycle could not be loaded.</p>}
+        {activeCycleQuery.isSuccess && !activeCycle && <p className="finance-status">Create a salary cycle to start allocating a budget.</p>}
+      </section>
 
-        <Label className="flex w-fit items-center gap-2">
-          <span className="text-sm">Status</span>
-          <select
-            className="h-10 rounded-lg border border-input bg-background px-3 text-sm"
-            value={status}
-            onChange={(event) => {
-              setStatus(event.target.value)
-              setPage(1)
-            }}
-          >
-            <option value="">All statuses</option>
-            <option value="active">Active</option>
-            <option value="closed">Closed</option>
-            <option value="draft">Draft</option>
-          </select>
-        </Label>
+      <section aria-labelledby="cycle-history" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="cycle-history" className="text-lg font-semibold tracking-tight">Cycle history</h2>
+          <Label className="flex items-center gap-2">
+            <span className="text-sm">Status</span>
+            <select
+              className="finance-select w-auto"
+              value={status}
+              onChange={(event) => {
+                setStatus(event.target.value)
+                setPage(1)
+              }}
+            >
+              <option value="">All statuses</option>
+              <option value="active">Active</option>
+              <option value="closed">Closed</option>
+              <option value="draft">Draft</option>
+            </select>
+          </Label>
+        </div>
 
         {cyclesQuery.isPending && (
           <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
@@ -331,14 +386,15 @@ export default function SalaryCyclesPage() {
             Loading salary cycles…
           </div>
         )}
+        {cyclesQuery.isError && <p role="alert" className="rounded-xl border border-destructive/40 p-4 text-sm text-destructive">Salary cycle history could not be loaded.</p>}
 
         {!cyclesQuery.isPending && !cyclesQuery.isError && cycles.length === 0 && (
           <Card>
             <CardContent className="flex flex-col items-center gap-2 py-10 text-center">
               <WalletCards className="size-8 text-muted-foreground" aria-hidden="true" />
-              <p className="font-medium">No salary cycles yet</p>
+              <p className="font-medium">{status ? 'No cycles with this status' : 'No salary cycles yet'}</p>
               <p className="text-sm text-muted-foreground">
-                Create a cycle to start organizing your budget.
+                {status ? 'Choose a different status to see other cycles.' : 'Create a cycle to start organizing your budget.'}
               </p>
             </CardContent>
           </Card>
@@ -347,8 +403,8 @@ export default function SalaryCyclesPage() {
         <div className="grid gap-3 sm:grid-cols-2">
           {cycles.map((cycle) => (
             <Card key={cycle.id}>
-              <CardHeader className="flex-row items-start justify-between gap-3">
-                <h2 className="min-w-0 break-words text-base font-semibold">{cycle.name}</h2>
+              <CardHeader className="flex items-start justify-between gap-3">
+                <h3 className="min-w-0 text-base font-semibold tracking-tight [overflow-wrap:anywhere]">{cycle.name}</h3>
                 <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs capitalize">
                   {cycle.status}
                 </span>
@@ -357,23 +413,33 @@ export default function SalaryCyclesPage() {
                 <p className="text-sm text-muted-foreground">
                   {formatCycleDate(cycle.start_date)} – {formatCycleDate(cycle.end_date)}
                 </p>
-                <p className="text-lg font-medium">
+                <p className="text-xl font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere]">
                   {currencyFormatter.format(cycle.salary_amount / 100)}
                 </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => openCycleDialog('details', cycle.id)}
-                >
-                  View details
-                </Button>
+                {cycle.status === 'active' && activeCycle?.id === cycle.id && (
+                  <CycleAllocationTotals
+                    income={activeCycle.total_income}
+                    allocated={activeCycle.total_allocated}
+                    unallocated={activeCycle.unallocated}
+                  />
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" className="min-h-11" aria-haspopup="dialog" onClick={(event) => openCycleDialog(event, 'details', cycle.id)}>
+                    View details
+                  </Button>
+                  {cycle.status === 'active' && (
+                    <Button type="button" className="min-h-11" aria-haspopup="dialog" onClick={(event) => openCycleDialog(event, 'allocate', cycle.id)}>
+                      Allocate
+                    </Button>
+                  )}
+                </div>
               </CardContent>
             </Card>
           ))}
         </div>
 
         {meta && meta.total > 0 && (
-          <nav className="flex items-center justify-between gap-3" aria-label="Cycle pages">
+          <nav className="flex flex-wrap items-center justify-between gap-3" aria-label="Cycle pages">
             <p className="text-sm text-muted-foreground">
               Page {page} of {totalPages} · {meta.total} cycle{meta.total === 1 ? '' : 's'}
             </p>
@@ -381,6 +447,7 @@ export default function SalaryCyclesPage() {
               <Button
                 type="button"
                 variant="outline"
+                className="min-h-11"
                 disabled={page <= 1 || cyclesQuery.isFetching}
                 onClick={() => setPage((current) => current - 1)}
               >
@@ -389,6 +456,7 @@ export default function SalaryCyclesPage() {
               <Button
                 type="button"
                 variant="outline"
+                className="min-h-11"
                 disabled={page >= totalPages || cyclesQuery.isFetching}
                 onClick={() => setPage((current) => current + 1)}
               >
@@ -399,246 +467,230 @@ export default function SalaryCyclesPage() {
         )}
       </section>
 
-      <dialog
-        ref={dialogRef}
-        aria-labelledby="cycle-dialog-title"
-        className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-xl border bg-background p-0 text-foreground shadow-xl backdrop:bg-black/50"
-        onClose={() => setDialogMode(null)}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) dialogRef.current?.close()
-        }}
-      >
-        <Card className="border-0 shadow-none ring-0">
-          <CardHeader className="flex-row items-start justify-between gap-4">
-            <div>
-              <h2 id="cycle-dialog-title" className="text-xl font-semibold">
-                {dialogMode === 'create' && 'Create salary cycle'}
-                {dialogMode === 'details' && 'Salary cycle details'}
-                {dialogMode === 'edit' && 'Edit salary cycle'}
-                {dialogMode === 'close' && 'Close salary cycle'}
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {dialogMode === 'create' && 'Salary is entered in rupees and saved in paise.'}
-                {dialogMode === 'edit' && 'Update the cycle details. Salary is entered in rupees.'}
-                {dialogMode === 'close' && 'Review the balance and choose whether to carry it forward.'}
-              </p>
-            </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-11 shrink-0"
-              aria-label="Close salary cycle dialog"
-              onClick={() => dialogRef.current?.close()}
-            >
-              <X aria-hidden="true" />
-            </Button>
-          </CardHeader>
-          <CardContent>
-            {dialogMode === 'create' && (
-              <form ref={formRef} className="space-y-4" onSubmit={handleSubmit}>
-                {accounts.length === 0 && (
-                  <div className="rounded-lg border border-dashed p-4 text-sm">
-                    <p className="font-medium">Create an account first</p>
-                    <p className="mt-1 text-muted-foreground">
-                      The cycle salary is deposited into an account and tracked as an income transaction.
-                    </p>
-                    <Link className="mt-2 inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline" to="/accounts">
-                      Set up an account
-                    </Link>
-                  </div>
-                )}
-                {accounts.length > 0 && (
-                  <div className="space-y-2">
-                    <Label htmlFor="accountId">Deposit salary into</Label>
-                    <select
-                      id="accountId"
-                      name="accountId"
-                      className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm"
-                      required
-                      defaultValue=""
-                    >
-                      <option value="" disabled>Select an account</option>
-                      {accounts.map((account) => (
-                        <option key={account.id} value={account.id}>
-                          {account.name} · {currencyFormatter.format(account.balance / 100)}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
+      {dialog && (
+        <ResponsiveDialog
+          open={dialog.open}
+          mobile={dialog.mobile}
+          trigger={dialog.trigger}
+          title={dialogTitles[dialogMode]}
+          description={dialogMode === 'allocate' ? (
+            <>
+              {allocationCycle?.name && <span className="block font-medium text-foreground [overflow-wrap:anywhere]">{allocationCycle.name}</span>}
+              Estimate spending and savings for this cycle.
+            </>
+          ) : dialogDescriptions[dialogMode]}
+          busy={allocationSaving || createMutation.isPending || updateMutation.isPending || closeMutation.isPending}
+          onClose={closeDialog}
+          onClosed={() => setDialog((current) => current?.open ? current : null)}
+        >
+          {dialogMode === 'allocate' && <CycleAllocationForm key={selectedCycleId} cycleId={selectedCycleId} />}
+          {dialogMode === 'create' && (
+            <form className="space-y-4" onSubmit={handleSubmit}>
+              {accounts.length === 0 && (
+                <div className="rounded-lg border border-dashed p-4 text-sm">
+                  <p className="font-medium">Create an account first</p>
+                  <p className="mt-1 text-muted-foreground">
+                    The cycle salary is deposited into an account and tracked as an income transaction.
+                  </p>
+                  <Link className="mt-2 inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline" to="/accounts">
+                    Set up an account
+                  </Link>
+                </div>
+              )}
+              {accounts.length > 0 && (
                 <div className="space-y-2">
-                  <Label htmlFor="cycleName">Cycle name</Label>
-                  <Input
-                    id="cycleName"
-                    name="name"
-                    maxLength={100}
-                    placeholder="e.g. December 2026"
-                    className="h-11"
+                  <Label htmlFor="accountId">Deposit salary into</Label>
+                  <select
+                    id="accountId"
+                    name="accountId"
+                    className="finance-select"
                     required
-                  />
+                    defaultValue=""
+                  >
+                    <option value="" disabled>Select an account</option>
+                    {accounts.map((account) => (
+                      <option key={account.id} value={account.id}>
+                        {account.name} · {currencyFormatter.format(account.balance / 100)}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="startDate">Start date</Label>
-                  <Input id="startDate" name="startDate" type="date" className="h-11" required />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="endDate">End date</Label>
-                  <Input id="endDate" name="endDate" type="date" className="h-11" required />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="salaryAmount">Salary amount (₹)</Label>
-                  <Input
-                    id="salaryAmount"
-                    name="salaryAmount"
-                    type="text"
-                    inputMode="decimal"
-                    placeholder="e.g. 25000.00"
-                    className="h-11"
-                    required
-                  />
-                </div>
-                <Button className="min-h-11 w-full" type="submit" disabled={createMutation.isPending || accounts.length === 0}>
-                  {createMutation.isPending
-                    ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-                    : <Plus className="size-4" aria-hidden="true" />}
-                  {createMutation.isPending ? 'Creating cycle…' : 'Create cycle'}
-                </Button>
-              </form>
-            )}
+              )}
+              <div className="space-y-2">
+                <Label htmlFor="cycleName">Cycle name</Label>
+                <Input
+                  id="cycleName"
+                  name="name"
+                  maxLength={100}
+                  placeholder="e.g. December 2026"
+                  className="h-11"
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="startDate">Start date</Label>
+                <Input id="startDate" name="startDate" type="date" className="h-11" required />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="endDate">End date</Label>
+                <Input id="endDate" name="endDate" type="date" className="h-11" required />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="salaryAmount">Salary amount (₹)</Label>
+                <Input
+                  id="salaryAmount"
+                  name="salaryAmount"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="e.g. 25000.00"
+                  className="h-11"
+                  required
+                />
+              </div>
+              <Button className="h-12 w-full rounded-xl" type="submit" disabled={createMutation.isPending || accounts.length === 0}>
+                {createMutation.isPending
+                  ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                  : <Plus className="size-4" aria-hidden="true" />}
+                {createMutation.isPending ? 'Creating cycle…' : 'Create cycle'}
+              </Button>
+            </form>
+          )}
 
-            {['details', 'edit', 'close'].includes(dialogMode) && (
-              cycleDetailsQuery.isPending
-                ? (
-                  <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
-                    <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-                    Loading cycle details…
-                  </div>
-                )
-                : cycleDetailsQuery.isError
-                  ? <p role="alert" className="text-sm text-destructive">Unable to load cycle details.</p>
-                  : cycleDetails && (
-                    <>
-                      {dialogMode === 'details' && (
-                        <div className="space-y-4">
-                          <dl className="grid grid-cols-2 gap-3 text-sm">
-                            <div><dt className="text-muted-foreground">Status</dt><dd className="capitalize">{cycleDetails.status}</dd></div>
-                            <div><dt className="text-muted-foreground">Dates</dt><dd>{formatCycleDate(cycleDetails.start_date)} – {formatCycleDate(cycleDetails.end_date)}</dd></div>
-                            <div><dt className="text-muted-foreground">Income</dt><dd>{currencyFormatter.format(cycleDetails.total_income / 100)}</dd></div>
-                            <div><dt className="text-muted-foreground">Expenses</dt><dd>{currencyFormatter.format(cycleDetails.total_expense / 100)}</dd></div>
-                            <div><dt className="text-muted-foreground">Allocated</dt><dd>{currencyFormatter.format(cycleDetails.total_allocated / 100)}</dd></div>
-                            <div><dt className="text-muted-foreground">Unallocated</dt><dd>{currencyFormatter.format(cycleDetails.unallocated / 100)}</dd></div>
-                          </dl>
-                          <div className="flex flex-wrap gap-2">
-                            {cycleDetails.status !== 'closed' && (
-                              <Button type="button" onClick={() => setDialogMode('edit')}>Edit cycle</Button>
-                            )}
-                            {cycleDetails.status === 'active' && (
-                              <Button type="button" variant="outline" onClick={() => setDialogMode('close')}>
-                                Close cycle
-                              </Button>
-                            )}
-                          </div>
-                        </div>
-                      )}
-
-                      {dialogMode === 'edit' && (
-                        <form ref={editFormRef} className="space-y-4" onSubmit={handleEditSubmit}>
-                          <div className="space-y-2">
-                            <Label htmlFor="editCycleName">Cycle name</Label>
-                            <Input id="editCycleName" name="name" maxLength={100} defaultValue={cycleDetails.name} className="h-11" required />
-                          </div>
-                          <div className="space-y-2">
-                            <Label htmlFor="editStartDate">Start date</Label>
-                            <Input id="editStartDate" name="startDate" type="date" defaultValue={cycleDetails.start_date} className="h-11" required />
-                          </div>
-                          <div className="space-y-2">
-                            <Label htmlFor="editEndDate">End date</Label>
-                            <Input id="editEndDate" name="endDate" type="date" defaultValue={cycleDetails.end_date} className="h-11" required />
-                          </div>
-                          <div className="space-y-2">
-                            <Label htmlFor="editSalaryAmount">Salary amount (₹)</Label>
-                            <Input id="editSalaryAmount" name="salaryAmount" type="text" inputMode="decimal" defaultValue={(cycleDetails.salary_amount / 100).toFixed(2)} className="h-11" required />
-                          </div>
-                          <Button className="min-h-11 w-full" type="submit" disabled={updateMutation.isPending}>
-                            {updateMutation.isPending && <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />}
-                            {updateMutation.isPending ? 'Saving changes…' : 'Save changes'}
-                          </Button>
-                        </form>
-                      )}
-
-                      {dialogMode === 'close' && (
-                        <form className="space-y-4" onSubmit={handleCloseSubmit}>
-                          <p className="text-sm">
-                            Closing balance: {currencyFormatter.format((cycleDetails.total_income - cycleDetails.total_expense) / 100)}
-                          </p>
-                          <label className="flex items-center gap-2 text-sm">
-                            <input
-                              type="checkbox"
-                              checked={carryForward}
-                              onChange={(event) => setCarryForward(event.target.checked)}
-                            />
-                            Use the signed closing balance as carry-forward
-                          </label>
-                          <p className="text-xs text-muted-foreground">
-                            The balance is applied to a next cycle only if you start one now.
-                          </p>
-                          <label className="flex items-center gap-2 text-sm">
-                            <input
-                              type="checkbox"
-                              checked={autoStartNext}
-                              onChange={(event) => setAutoStartNext(event.target.checked)}
-                            />
-                            Start the next cycle now
-                          </label>
-                          {autoStartNext && (
-                            <>
-                              <div className="space-y-2">
-                                <Label htmlFor="nextCycleName">Next cycle name</Label>
-                                <Input id="nextCycleName" name="nextName" maxLength={100} className="h-11" required />
-                              </div>
-                              <div className="space-y-2">
-                                <Label htmlFor="nextStartDate">Start date</Label>
-                                <Input id="nextStartDate" name="nextStartDate" type="date" className="h-11" required />
-                              </div>
-                              <div className="space-y-2">
-                                <Label htmlFor="nextEndDate">End date</Label>
-                                <Input id="nextEndDate" name="nextEndDate" type="date" className="h-11" required />
-                              </div>
-                              <div className="space-y-2">
-                                <Label htmlFor="nextSalaryAmount">Salary amount (₹)</Label>
-                                <Input id="nextSalaryAmount" name="nextSalaryAmount" type="text" inputMode="decimal" className="h-11" required />
-                              </div>
-                              <div className="space-y-2">
-                                <Label htmlFor="nextAccountId">Deposit salary into</Label>
-                                <select
-                                  id="nextAccountId"
-                                  name="nextAccountId"
-                                  className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm"
-                                  defaultValue=""
-                                  required
-                                >
-                                  <option value="" disabled>Select an account</option>
-                                  {accounts.map((account) => (
-                                    <option key={account.id} value={account.id}>
-                                      {account.name} · {currencyFormatter.format(account.balance / 100)}
-                                    </option>
-                                  ))}
-                                </select>
-                              </div>
-                            </>
+          {['details', 'edit', 'close'].includes(dialogMode) && (
+            cycleDetailsQuery.isPending
+              ? (
+                <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+                  <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                  Loading cycle details…
+                </div>
+              )
+              : cycleDetailsQuery.isError
+                ? <p role="alert" className="text-sm text-destructive">Unable to load cycle details.</p>
+                : cycleDetails && (
+                  <>
+                    {dialogMode === 'details' && (
+                      <div className="space-y-4">
+                        <dl className="grid grid-cols-2 gap-3 text-sm [overflow-wrap:anywhere] [&>div]:min-w-0">
+                          <div><dt className="text-muted-foreground">Status</dt><dd className="capitalize">{cycleDetails.status}</dd></div>
+                          <div><dt className="text-muted-foreground">Dates</dt><dd>{formatCycleDate(cycleDetails.start_date)} – {formatCycleDate(cycleDetails.end_date)}</dd></div>
+                          <div><dt className="text-muted-foreground">Income</dt><dd>{currencyFormatter.format(cycleDetails.total_income / 100)}</dd></div>
+                          <div><dt className="text-muted-foreground">Expenses</dt><dd>{currencyFormatter.format(cycleDetails.total_expense / 100)}</dd></div>
+                          {cycleDetails.savings_contributions > 0 && (
+                            <div><dt className="text-muted-foreground">Savings contributions</dt><dd>{currencyFormatter.format(cycleDetails.savings_contributions / 100)}</dd></div>
                           )}
-                          <Button className="min-h-11 w-full" type="submit" disabled={closeMutation.isPending}>
-                            {closeMutation.isPending && <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />}
-                            {closeMutation.isPending ? 'Closing cycle…' : 'Confirm close'}
-                          </Button>
-                        </form>
-                      )}
-                    </>
-                  )
-            )}
-          </CardContent>
-        </Card>
-      </dialog>
+                          <div><dt className="text-muted-foreground">Allocated</dt><dd>{currencyFormatter.format(cycleDetails.total_allocated / 100)}</dd></div>
+                          <div><dt className="text-muted-foreground">Unallocated</dt><dd>{currencyFormatter.format(cycleDetails.unallocated / 100)}</dd></div>
+                        </dl>
+                        <div className="flex flex-wrap gap-2">
+                          {cycleDetails.status !== 'closed' && (
+                            <Button type="button" className="min-h-11 rounded-xl" onClick={() => changeDialogMode('edit')}>Edit cycle</Button>
+                          )}
+                          {cycleDetails.status === 'active' && (
+                            <Button type="button" variant="outline" className="min-h-11 rounded-xl" onClick={() => changeDialogMode('close')}>
+                              Close cycle
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {dialogMode === 'edit' && (
+                      <form className="space-y-4" onSubmit={handleEditSubmit}>
+                        <div className="space-y-2">
+                          <Label htmlFor="editCycleName">Cycle name</Label>
+                          <Input id="editCycleName" name="name" maxLength={100} defaultValue={cycleDetails.name} className="h-11" required />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="editStartDate">Start date</Label>
+                          <Input id="editStartDate" name="startDate" type="date" defaultValue={cycleDetails.start_date} className="h-11" required />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="editEndDate">End date</Label>
+                          <Input id="editEndDate" name="endDate" type="date" defaultValue={cycleDetails.end_date} className="h-11" required />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="editSalaryAmount">Salary amount (₹)</Label>
+                          <Input id="editSalaryAmount" name="salaryAmount" type="text" inputMode="decimal" defaultValue={(cycleDetails.salary_amount / 100).toFixed(2)} className="h-11" required />
+                        </div>
+                        <Button className="h-12 w-full rounded-xl" type="submit" disabled={updateMutation.isPending}>
+                          {updateMutation.isPending && <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />}
+                          {updateMutation.isPending ? 'Saving changes…' : 'Save changes'}
+                        </Button>
+                      </form>
+                    )}
+
+                    {dialogMode === 'close' && (
+                      <form className="space-y-4" onSubmit={handleCloseSubmit}>
+                        <p className="text-sm">
+                          Closing balance: {currencyFormatter.format((cycleDetails.total_income - cycleDetails.total_expense - (cycleDetails.savings_contributions ?? 0)) / 100)}
+                        </p>
+                        <label className="flex items-center gap-2 text-sm">
+                          <input
+                            type="checkbox"
+                            checked={carryForward}
+                            onChange={(event) => setCarryForward(event.target.checked)}
+                          />
+                          Use the signed closing balance as carry-forward
+                        </label>
+                        <p className="text-xs text-muted-foreground">
+                          The balance is applied to a next cycle only if you start one now.
+                        </p>
+                        <label className="flex items-center gap-2 text-sm">
+                          <input
+                            type="checkbox"
+                            checked={autoStartNext}
+                            onChange={(event) => setAutoStartNext(event.target.checked)}
+                          />
+                          Start the next cycle now
+                        </label>
+                        {autoStartNext && (
+                          <>
+                            <div className="space-y-2">
+                              <Label htmlFor="nextCycleName">Next cycle name</Label>
+                              <Input id="nextCycleName" name="nextName" maxLength={100} className="h-11" required />
+                            </div>
+                            <div className="space-y-2">
+                              <Label htmlFor="nextStartDate">Start date</Label>
+                              <Input id="nextStartDate" name="nextStartDate" type="date" className="h-11" required />
+                            </div>
+                            <div className="space-y-2">
+                              <Label htmlFor="nextEndDate">End date</Label>
+                              <Input id="nextEndDate" name="nextEndDate" type="date" className="h-11" required />
+                            </div>
+                            <div className="space-y-2">
+                              <Label htmlFor="nextSalaryAmount">Salary amount (₹)</Label>
+                              <Input id="nextSalaryAmount" name="nextSalaryAmount" type="text" inputMode="decimal" className="h-11" required />
+                            </div>
+                            <div className="space-y-2">
+                              <Label htmlFor="nextAccountId">Deposit salary into</Label>
+                              <select
+                                id="nextAccountId"
+                                name="nextAccountId"
+                                className="finance-select"
+                                defaultValue=""
+                                required
+                              >
+                                <option value="" disabled>Select an account</option>
+                                {accounts.map((account) => (
+                                  <option key={account.id} value={account.id}>
+                                    {account.name} · {currencyFormatter.format(account.balance / 100)}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          </>
+                        )}
+                        <Button className="h-12 w-full rounded-xl" type="submit" disabled={closeMutation.isPending}>
+                          {closeMutation.isPending && <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />}
+                          {closeMutation.isPending ? 'Closing cycle…' : 'Confirm close'}
+                        </Button>
+                      </form>
+                    )}
+                  </>
+                )
+          )}
+        </ResponsiveDialog>
+      )}
     </main>
   )
 }

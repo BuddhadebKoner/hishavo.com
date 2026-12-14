@@ -57,8 +57,11 @@ GET  /accounts/{id}    (Bearer access token; account details)
 GET  /accounts/{id}/transactions (Bearer access token; page, per_page)
 POST /accounts/transfer (Bearer access token; atomic paired ledger entries)
 GET  /transactions      (Bearer access token; optional filters and pagination)
+POST /transactions      (Bearer access token; income/expense, atomically updates account balance)
 GET  /transactions/{id} (Bearer access token; transaction details)
 GET  /categories        (Bearer access token; optional type and subcategories)
+POST /categories        (Bearer access token; create a custom category)
+GET  /settings          (Bearer access token; load user preferences)
 ```
 
 Cycle creation requires `account_id`; the salary is deposited into that account as a marked income transaction. Auto-starting the next cycle requires `next_account_id`. All monetary values use integer paise. Closing supports a `carry_forward` boolean (default `true`) and an optional `auto_start_next` cycle payload. Closed cycles are read-only; there is no reopen endpoint.

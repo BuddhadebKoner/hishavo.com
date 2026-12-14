@@ -2,6 +2,9 @@ import api from '@/config/api'
 
 export async function listTransactions(filters = {}) {
   const response = await api.get('/transactions', {
+    ...(filters.from_date || filters.to_date
+      ? { headers: { 'X-Timezone': Intl.DateTimeFormat().resolvedOptions().timeZone } }
+      : {}),
     params: Object.fromEntries(
       Object.entries(filters).filter(([, value]) => value !== '' && value !== null && value !== undefined),
     ),
@@ -11,15 +14,5 @@ export async function listTransactions(filters = {}) {
 
 export async function createTransaction(transaction) {
   const response = await api.post('/transactions', transaction)
-  return response.data
-}
-
-export async function updateTransaction(id, changes) {
-  const response = await api.put(`/transactions/${id}`, changes)
-  return response.data
-}
-
-export async function deleteTransaction(id) {
-  const response = await api.delete(`/transactions/${id}`)
   return response.data
 }

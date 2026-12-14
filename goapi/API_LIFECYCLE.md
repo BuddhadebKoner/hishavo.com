@@ -76,8 +76,11 @@ Authentication routes are registered in `internal/routes/user_routes.go`:
 | `GET /accounts/{id}/transactions` | `internal/routes/user_routes.go` | `AccountHandler.Transactions` (JWT/session middleware) |
 | `POST /accounts/transfer` | `internal/routes/user_routes.go` | `AccountHandler.Transfer` (JWT/session middleware) |
 | `GET /transactions` | `internal/routes/user_routes.go` | `TransactionHandler.List` (JWT/session middleware) |
+| `POST /transactions` | `internal/routes/user_routes.go` | `TransactionHandler.Create` (JWT/session middleware) |
 | `GET /transactions/{id}` | `internal/routes/user_routes.go` | `TransactionHandler.Get` (JWT/session middleware) |
 | `GET /categories` | `internal/routes/user_routes.go` | `CategoryHandler.List` (JWT/session middleware) |
+| `POST /categories` | `internal/routes/user_routes.go` | `CategoryHandler.Create` (JWT/session middleware) |
+| `GET /settings` | `internal/routes/user_routes.go` | `SettingsHandler.Get` (JWT/session middleware) |
 
 Registration decodes and validates the name, email, and password in the handler, hashes the password with bcrypt, and asks `UserRepository` to persist the user through GORM. A duplicate email returns `409 Conflict`; other persistence failures return `500` without exposing database details. The response includes the generated ID, name, email, and creation time, but never the password hash. No model/schema change is needed: GORM/PostgreSQL generates the ID and timestamps, unlike the explicit seed ID and sequence update in `internal/db/db.sql`.
 
@@ -91,7 +94,11 @@ Cycle creation now requires an account and credits its balance with a marked sal
 
 Transaction listing is scoped to the authenticated user and supports cycle, account, category, type, date-range, and note-search filters with bounded pagination. Account and category associations are only returned when owned by that user. Category listing supports filtering by type and nesting direct children when `include_subcategories=true`.
 
-The UI also has transactions, categories, analysis, and settings pages based on the contracts in `docs/system_design.md`. Their corresponding backend endpoints are not registered yet; those pages surface API failures rather than pretending data was loaded or saved.
+Transaction creation is restricted to income and expense entries, verifies that the account, category, and optional cycle belong to the authenticated user, and updates the account balance with the new ledger row in one database transaction. A category's type must match the transaction type, and closed cycles reject new transactions.
+
+Category creation validates the category type and, when supplied, requires a parent category owned by the same user with a matching type. Settings reads create a default user settings record on first access and preserve legacy notification setting names.
+
+The UI also has transactions, categories, analysis, and settings pages based on the contracts in `docs/system_design.md`. Transaction list/detail, category list/create, and settings read routes are registered; other page operations still need their own backend implementation batch.
 
 The registration request flow is:
 

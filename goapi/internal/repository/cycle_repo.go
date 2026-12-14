@@ -26,10 +26,12 @@ type CycleUpdate struct {
 }
 
 type CycleMetrics struct {
-	TotalIncome    int64
-	TotalExpense   int64
-	TotalAllocated int64
-	Unallocated    int64
+	TotalIncome          int64
+	TotalExpense         int64
+	SavingsContributions int64
+	SpentToDate          int64
+	TotalAllocated       int64
+	Unallocated          int64
 }
 
 type CycleCloseResult struct {
@@ -58,6 +60,9 @@ func (r *CycleRepository) ListByUser(userID uint, status string, limit, offset i
 	}
 
 	cycles := make([]models.SalaryCycle, 0)
+	if status == models.SalaryCycleStatusClosed {
+		query = query.Preload("Summary", "user_id = ?", userID)
+	}
 	err := query.
 		Order("start_date DESC").
 		Order("id DESC").
@@ -206,7 +211,8 @@ func (r *CycleRepository) CloseByUserID(
 		if err != nil {
 			return err
 		}
-		closingBalance := metrics.TotalIncome - metrics.TotalExpense
+		netSavings := metrics.TotalIncome - metrics.TotalExpense
+		closingBalance := netSavings - metrics.SavingsContributions
 		carryForwardAmount := int64(0)
 		if carryForward {
 			carryForwardAmount = closingBalance
@@ -217,7 +223,7 @@ func (r *CycleRepository) CloseByUserID(
 			CycleID:        cycle.ID,
 			TotalIncome:    metrics.TotalIncome,
 			TotalExpense:   metrics.TotalExpense,
-			TotalSavings:   closingBalance,
+			TotalSavings:   netSavings,
 			ClosingBalance: closingBalance,
 			CarryForward:   carryForwardAmount,
 		}
@@ -276,11 +282,17 @@ func (r *CycleRepository) metricsForCycleWithDB(db *gorm.DB, userID uint, cycle 
 		return CycleMetrics{}, err
 	}
 
-	var totalExpense int64
+	var outflows struct {
+		Expenses    int64
+		Savings     int64
+		SpentToDate int64
+	}
 	if err := db.Model(&models.Transaction{}).
-		Select("COALESCE(SUM(amount), 0)").
-		Where("user_id = ? AND cycle_id = ? AND type = ?", userID, cycle.ID, "expense").
-		Scan(&totalExpense).Error; err != nil {
+		Select(`COALESCE(SUM(amount) FILTER (WHERE type = 'expense'), 0) AS expenses,
+			COALESCE(SUM(amount) FILTER (WHERE type = 'saving'), 0) AS savings,
+			COALESCE(SUM(amount) FILTER (WHERE date <= statement_timestamp()), 0) AS spent_to_date`).
+		Where("user_id = ? AND cycle_id = ? AND type IN ?", userID, cycle.ID, []string{"expense", "saving"}).
+		Scan(&outflows).Error; err != nil {
 		return CycleMetrics{}, err
 	}
 
@@ -294,10 +306,12 @@ func (r *CycleRepository) metricsForCycleWithDB(db *gorm.DB, userID uint, cycle 
 
 	totalIncome := cycle.SalaryAmount + cycle.CarryForward + incomeTransactions
 	return CycleMetrics{
-		TotalIncome:    totalIncome,
-		TotalExpense:   totalExpense,
-		TotalAllocated: totalAllocated,
-		Unallocated:    totalIncome - totalAllocated,
+		TotalIncome:          totalIncome,
+		TotalExpense:         outflows.Expenses,
+		SavingsContributions: outflows.Savings,
+		SpentToDate:          outflows.SpentToDate,
+		TotalAllocated:       totalAllocated,
+		Unallocated:          totalIncome - totalAllocated,
 	}, nil
 }
 

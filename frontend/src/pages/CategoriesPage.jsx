@@ -2,18 +2,25 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { LoaderCircle, Pencil, Plus, Tags, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
+import PageHeader from '@/components/PageHeader'
+import SamplePicker from '@/components/SamplePicker'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { categorySamples } from '@/constants/formSamples'
+import { categoryIcon } from '@/constants/transactionOptions'
+import { withAvailableSampleName } from '@/lib/formSamples'
 import { createCategory, deleteCategory, listCategories, updateCategory } from '@/services/categoryService'
 
 const categoryTypes = ['expense', 'income', 'saving']
+const emptyCategoryDraft = { name: '', type: 'expense', parentId: '', icon: '', color: '#6366f1' }
 
 export default function CategoriesPage() {
   const queryClient = useQueryClient()
   const [typeFilter, setTypeFilter] = useState('')
   const [editingCategory, setEditingCategory] = useState(null)
+  const [categoryDraft, setCategoryDraft] = useState(emptyCategoryDraft)
   const categoriesQuery = useQuery({
     queryKey: ['categories'],
     queryFn: () => listCategories(),
@@ -29,23 +36,41 @@ export default function CategoriesPage() {
 
   const saveMutation = useMutation({
     mutationFn: ({ id, category }) => id ? updateCategory(id, category) : createCategory(category),
-    onSuccess: async () => {
-      toast.success(editingCategory ? 'Category updated.' : 'Category created.')
-      setEditingCategory(null)
-      document.getElementById('category-form')?.reset()
+    onSuccess: async (_, { id }) => {
+      toast.success(id ? 'Category updated.' : 'Category created.')
+      resetCategoryDraft()
       await queryClient.invalidateQueries({ queryKey: ['categories'] })
     },
     onError: (error) => toast.error(error.response?.data?.msg || 'Unable to save category.'),
   })
+  const loadSampleMutation = useMutation({
+    mutationFn: async (sample) => {
+      const { data } = await categoriesQuery.refetch()
+      return withAvailableSampleName(sample, data?.data ?? [])
+    },
+    onSuccess: (sample) => setCategoryDraft(sample),
+  })
   const deleteMutation = useMutation({
     mutationFn: deleteCategory,
-    onSuccess: async () => {
+    onSuccess: async (_, id) => {
       toast.success('Category removed.')
-      if (editingCategory) setEditingCategory(null)
+      if (editingCategory?.id === id) resetCategoryDraft()
       await queryClient.invalidateQueries({ queryKey: ['categories'] })
     },
     onError: (error) => toast.error(error.response?.data?.msg || 'Unable to delete category.'),
   })
+
+  const isFormPending = saveMutation.isPending || loadSampleMutation.isPending
+
+  function resetCategoryDraft() {
+    setEditingCategory(null)
+    setCategoryDraft(emptyCategoryDraft)
+  }
+
+  function updateCategoryDraft(event) {
+    const { name, value } = event.target
+    setCategoryDraft((draft) => ({ ...draft, [name]: value }))
+  }
 
   function handleSubmit(event) {
     event.preventDefault()
@@ -65,6 +90,13 @@ export default function CategoriesPage() {
 
   function startEditing(category) {
     setEditingCategory(category)
+    setCategoryDraft({
+      name: category.name,
+      type: category.type,
+      parentId: String(category.parent_id ?? ''),
+      icon: category.icon ?? '',
+      color: category.color || emptyCategoryDraft.color,
+    })
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -77,18 +109,13 @@ export default function CategoriesPage() {
   const shownCategories = categories.filter((category) => !typeFilter || category.type === typeFilter)
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
-      <header>
-        <h1 className="text-2xl font-semibold">Categories</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Organize income and spending. Use parent categories to group subcategories.
-        </p>
-      </header>
+    <main className="finance-page">
+      <PageHeader icon={Tags} title="Categories" description="Organize expenses, income, and savings." />
 
       <Card>
-        <CardHeader className="flex-row items-start justify-between gap-3">
+        <CardHeader className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="font-semibold">{editingCategory ? 'Edit category' : 'Create a category'}</h2>
+            <h2 className="text-lg font-semibold tracking-tight">{editingCategory ? 'Edit category' : 'Create a category'}</h2>
             <p className="text-sm text-muted-foreground">Choose a type, optional parent, icon, and color.</p>
           </div>
           {editingCategory && (
@@ -98,16 +125,24 @@ export default function CategoriesPage() {
               variant="ghost"
               className="size-11"
               aria-label="Cancel category editing"
-              onClick={() => setEditingCategory(null)}
+              onClick={resetCategoryDraft}
+              disabled={isFormPending}
             >
               <X aria-hidden="true" />
             </Button>
           )}
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          {!editingCategory && (
+            <SamplePicker
+              label="Sample category"
+              samples={categorySamples}
+              onLoad={loadSampleMutation.mutate}
+              isPending={loadSampleMutation.isPending}
+              disabled={saveMutation.isPending}
+            />
+          )}
           <form
-            id="category-form"
-            key={editingCategory?.id ?? 'new'}
             className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
             onSubmit={handleSubmit}
           >
@@ -117,7 +152,9 @@ export default function CategoriesPage() {
                 id="categoryName"
                 name="name"
                 maxLength={100}
-                defaultValue={editingCategory?.name ?? ''}
+                value={categoryDraft.name}
+                onChange={updateCategoryDraft}
+                disabled={isFormPending}
                 placeholder="e.g. Groceries"
                 className="h-11"
                 required
@@ -128,8 +165,10 @@ export default function CategoriesPage() {
               <select
                 id="categoryType"
                 name="type"
-                defaultValue={editingCategory?.type ?? 'expense'}
-                className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                value={categoryDraft.type}
+                onChange={updateCategoryDraft}
+                disabled={isFormPending}
+                className="finance-select"
               >
                 {categoryTypes.map((type) => (
                   <option key={type} value={type}>{type[0].toUpperCase() + type.slice(1)}</option>
@@ -141,8 +180,10 @@ export default function CategoriesPage() {
               <select
                 id="parentId"
                 name="parentId"
-                defaultValue={editingCategory?.parent_id ?? ''}
-                className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                value={categoryDraft.parentId}
+                onChange={updateCategoryDraft}
+                disabled={isFormPending}
+                className="finance-select"
               >
                 <option value="">None — top-level category</option>
                 {categories
@@ -154,14 +195,31 @@ export default function CategoriesPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="categoryIcon">Icon or emoji (optional)</Label>
-              <Input id="categoryIcon" name="icon" maxLength={100} defaultValue={editingCategory?.icon ?? ''} placeholder="e.g. 🍎 or shopping-bag" className="h-11" />
+              <Input
+                id="categoryIcon"
+                name="icon"
+                maxLength={100}
+                value={categoryDraft.icon}
+                onChange={updateCategoryDraft}
+                disabled={isFormPending}
+                placeholder="e.g. 🍎 or shopping-bag"
+                className="h-11"
+              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="categoryColor">Color</Label>
-              <Input id="categoryColor" name="color" type="color" defaultValue={editingCategory?.color || '#6366f1'} className="h-11 p-1" />
+              <Input
+                id="categoryColor"
+                name="color"
+                type="color"
+                value={categoryDraft.color}
+                onChange={updateCategoryDraft}
+                disabled={isFormPending}
+                className="h-11 p-1"
+              />
             </div>
             <div className="flex items-end">
-              <Button className="min-h-11 w-full" type="submit" disabled={saveMutation.isPending}>
+              <Button className="h-12 w-full rounded-xl" type="submit" disabled={isFormPending}>
                 {saveMutation.isPending
                   ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
                   : editingCategory
@@ -177,13 +235,13 @@ export default function CategoriesPage() {
       <section className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold">Your categories</h2>
+            <h2 className="text-lg font-semibold tracking-tight">Your categories</h2>
             <p className="text-sm text-muted-foreground">Categories with existing transactions may be protected from deletion.</p>
           </div>
-          <Label className="flex items-center gap-2">
+          <Label className="flex w-full items-center gap-2 sm:w-auto">
             <span className="text-sm">Type</span>
             <select
-              className="h-10 rounded-lg border border-input bg-background px-3 text-sm"
+              className="finance-select sm:w-40"
               value={typeFilter}
               onChange={(event) => setTypeFilter(event.target.value)}
             >
@@ -214,35 +272,37 @@ export default function CategoriesPage() {
             </CardContent>
           </Card>
         )}
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {shownCategories.map((category) => (
-            <Card key={category.id} className="border-l-4" style={{ borderLeftColor: category.color || '#6366f1' }}>
-              <CardContent className="flex items-start justify-between gap-3 py-4">
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {shownCategories.map((category) => {
+            const { Icon, glyph } = categoryIcon(category.icon)
+            return (
+              <li key={category.id} className="flex min-h-16 min-w-0 items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2">
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-muted text-lg" aria-hidden="true">
-                    {category.icon || '•'}
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted text-lg" aria-hidden="true">
+                    {glyph || <Icon className="size-5" />}
                   </span>
                   <div className="min-w-0">
-                    <p className="truncate font-medium">{category.name}</p>
-                    <p className="text-xs capitalize text-muted-foreground">
+                    <p className="text-sm font-semibold [overflow-wrap:anywhere]">{category.name}</p>
+                    <p className="flex flex-wrap items-center gap-1.5 text-xs capitalize text-muted-foreground">
+                      {category.color && <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: category.color }} aria-hidden="true" />}
                       {category.type}{category.parent_id ? ' · subcategory' : ''}
                     </p>
                   </div>
                 </div>
                 {category.is_default !== true && (
                   <div className="flex shrink-0 gap-1">
-                    <Button type="button" size="icon" variant="ghost" className="size-10" aria-label={`Edit ${category.name}`} onClick={() => startEditing(category)}>
+                    <Button type="button" size="icon" variant="ghost" className="size-11" aria-label={`Edit ${category.name}`} onClick={() => startEditing(category)} disabled={isFormPending}>
                       <Pencil aria-hidden="true" />
                     </Button>
-                    <Button type="button" size="icon" variant="ghost" className="size-10 text-destructive" aria-label={`Delete ${category.name}`} onClick={() => handleDelete(category)} disabled={deleteMutation.isPending}>
+                    <Button type="button" size="icon" variant="ghost" className="size-11 text-destructive" aria-label={`Delete ${category.name}`} onClick={() => handleDelete(category)} disabled={deleteMutation.isPending}>
                       <Trash2 aria-hidden="true" />
                     </Button>
                   </div>
                 )}
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+              </li>
+            )
+          })}
+        </ul>
       </section>
     </main>
   )
