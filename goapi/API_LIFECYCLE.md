@@ -9,7 +9,7 @@ goapi/
 ├── API_LIFECYCLE.md
 ├── cmd/
 │   └── api/
-│       └── main.go                 # Loads config, connects/migrates DB, wires Chi, starts :8080
+│       └── main.go                 # Loads config, sets up the DB pool, wires Chi, starts HTTP
 ├── internal/
 │   ├── handlers/
 │   │   ├── auth_handler.go         # Login, refresh, and logout
@@ -32,16 +32,15 @@ goapi/
 └── go.sum
 ```
 
-The current GORM models are described in [data-model-analysis.md](../docs/data-model-analysis.md). `main.go` currently auto-migrates `User`, `UserSession`, `SalaryCycle`, `Account`, `Category`, `Transaction`, `BudgetAllocation`, `FinancialGoal`, `GoalContribution`, `UserSetting`, and `CycleSummary`.
+When startup migrations are enabled, `main.go` migrates `User`, `UserSession`, `SalaryCycle`, `Account`, `Category`, `Transaction`, `BudgetAllocation`, `FinancialGoal`, `GoalContribution`, `UserSetting`, and `CycleSummary`. See the [GORM model documentation](../docs/data-model-analysis.md).
 
 ## Startup and migrations
 
-1. Start the process with `cmd\api` as the working directory. `main.go` loads `../../.env`, which resolves to the `.env` file at the `goapi` module root from this working directory.
-2. The process reads `APP_NAME`, `PORT`, and `DB_URL`. `DB_URL` is passed to GORM's PostgreSQL driver. `PORT` is logged, but the current listener still binds to `:8080`.
-3. If loading `.env` or opening the database fails, the process exits.
-4. `config.LoadAuthConfig()` validates the JWT signing secret and auth/cookie/CORS settings. A missing or shorter-than-32-byte `JWT_SECRET` stops startup.
-5. `db.AutoMigrate(...)` runs for all eleven model types, including `UserSession`, before routes are registered. If migration fails, the process exits and the HTTP server does not start.
-6. After successful migration, `main.go` creates the Chi router, registers credentialed CORS and auth routes, and starts the HTTP listener.
+1. The process reads environment variables. Local startup can also load `.env` from `goapi` and `goapi/cmd/api`, in that order. Existing process variables take priority.
+2. Startup validates `DB_URL`, the port, and the auth, cookie, and CORS settings. A missing or shorter-than-32-byte `JWT_SECRET` stops startup.
+3. The process opens one shared PostgreSQL connection pool through GORM. Each instance can have up to five open connections and two idle connections. Connection lifetime is five minutes and idle lifetime is two minutes.
+4. `db.AutoMigrate(...)` runs before the HTTP listener when locally enabled. Local startup defaults `AUTO_MIGRATE` to `true`, and Vercel deployments skip migrations. A migration failure stops startup.
+5. `main.go` creates the Chi router, registers credentialed CORS and the API routes, and listens on `PORT`, defaulting to `8080`.
 
 `AutoMigrate` is the current development-time schema mechanism. It is not a versioned migration history and does not provide a rollback plan. Review the model changes and database effects before using it against important data; use a versioned migration workflow when schema changes need controlled deployment.
 
@@ -49,7 +48,7 @@ The current GORM models are described in [data-model-analysis.md](../docs/data-m
 
 ### Health endpoint
 
-`GET /health` is registered inline in `cmd/api/main.go`. Chi matches the route, the inline handler writes `{"status":"ok"}`, and `net/http` returns it to the caller. This endpoint does not call a handler package, service, repository, or database, although the database connection and migrations must already succeed for the server to start.
+`GET /health` returns HTTP 200 and `{"status":"ok"}` without a database check. `GET /health/ready` pings the shared database pool with a two-second deadline and returns HTTP 200 on success or HTTP 503 if PostgreSQL is unavailable. Readiness uses the standard API response envelope.
 
 ### Authentication routes
 

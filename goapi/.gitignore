@@ -5,10 +5,13 @@
 
 # Go build and test outputs
 /goapi
-/goapi.exe
+*.exe
 *.test
 *.out
 coverage.out
+
+# Vercel local project files
+.vercel/
 
 # Editor and operating-system files
 .vscode/

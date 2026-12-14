@@ -6,38 +6,36 @@ A learning Go API built with Chi, GORM, and PostgreSQL. It exposes health, sessi
 
 - Go version compatible with the directive in `go.mod`
 - PostgreSQL
-- A module-root `.env` file with `APP_NAME`, `PORT`, `DB_URL`, and a strong `JWT_SECRET` (at least 32 bytes)
+- `DB_URL` with a PostgreSQL connection string and `JWT_SECRET` with a randomly generated value of at least 32 bytes
 - `CORS_ALLOWED_ORIGINS` with the exact frontend origin(s) when using a separate browser frontend
-
-Auth configuration defaults:
-
-```dotenv
-ACCESS_TOKEN_EXPIRY=15m
-REFRESH_TOKEN_EXPIRY=168h
-COOKIE_SECURE=true
-COOKIE_SAME_SITE=Lax
-CORS_ALLOWED_ORIGINS=http://localhost:5173
-```
-
-Generate a random `JWT_SECRET` with at least 32 bytes and set it locally; never commit it. The server exits if the secret is missing or too short. For local HTTP-only Postman/browser testing, use `COOKIE_SECURE=false` only in the local environment and include an `Origin` header matching an entry in `CORS_ALLOWED_ORIGINS`.
-For the Vite frontend running at `http://localhost:5173`, use that exact value for `CORS_ALLOWED_ORIGINS` and set `COOKIE_SECURE=false` for local HTTP development. Replace the origin with the deployed frontend's exact origin outside local development.
 
 ## Start the API
 
-The entry point loads `.env` using a path relative to the working directory. Run from `cmd\api`:
+Run from the `goapi` directory. Set the required values in your shell or use [.env.example](./.env.example) to create a local `.env` if you have yet to configure one.
 
 ```powershell
-Set-Location .\cmd\api
-go run .
+go run ./cmd/api
 ```
 
-The server validates auth configuration, connects to PostgreSQL, runs `AutoMigrate` for the models including `UserSession`, then listens on port `8080`. `PORT` is printed but the listener is currently hard-coded to `:8080`.
+You can also run `go run .` from `goapi/cmd/api`. Both working directories use the same precedence. Process environment variables take priority, followed by `goapi/.env` and then `goapi/cmd/api/.env`. Both files are optional.
+
+`PORT` defaults to `8080` and `APP_NAME` defaults to `Go API`. Local startup defaults `AUTO_MIGRATE` to `true` to preserve existing development setups. Set it to `false` to skip migrations. For the local Vite frontend, use `CORS_ALLOWED_ORIGINS=http://localhost:5173` and `COOKIE_SECURE=false` for HTTP development.
+
+## Deploy to Vercel
+
+1. Import the Git repository into a Vercel project. In **Settings → Build and Deployment**, set **Root Directory** to `goapi` and **Framework Preset** to **Go**. Use the preset's default build, install, and output settings. The preset detects `cmd/api/main.go` and forwards the existing paths to Chi. Vercel supplies `PORT`. [Go backend support](https://vercel.com/changelog/zero-configuration-go-backend-support) · [Project settings](https://vercel.com/docs/project-configuration/project-settings)
+2. In **Settings → Environment Variables**, enable access to system environment variables. Configure `DB_URL` and `JWT_SECRET` for Production and for Preview if you use preview deployments. Set `AUTO_MIGRATE=false`, keep `COOKIE_SECURE=true`, and set `CORS_ALLOWED_ORIGINS` to the comma-separated exact HTTPS origins of the browser frontends for that environment. Use `COOKIE_SAME_SITE=Lax` for HTTPS frontend and API domains on the same site, or `None` for a cross-site deployment. Browsers can block cross-site refresh cookies even with `SameSite=None`. HTTPS subdomains of the same site, such as `app.example.com` and `api.example.com`, avoid that dependency. [Vercel system environment variables](https://vercel.com/docs/environment-variables/system-environment-variables) · [Browser cookie policies](https://developer.mozilla.org/en-US/docs/Web/Privacy/Guides/Third-party_cookies)
+3. Use a PostgreSQL endpoint reachable from Vercel with the provider's TLS settings. Ensure the target schema is already provisioned through your database migration workflow. The API skips startup migrations on Vercel deployments. Pool limits apply per running instance.
+4. Deploy through the Git integration. Verify `GET /`, `GET /health`, and `GET /health/ready` on the deployment URL, then verify login, refresh, and logout from the configured frontend origin. Set the frontend's existing `VITE_API_BASE_URL` deployment variable to the HTTPS API origin if needed.
+
+`GET /health` returns HTTP 200 with `{"status":"ok"}`. `GET /health/ready` returns HTTP 200 when PostgreSQL responds to a ping and HTTP 503 when the ping fails or exceeds two seconds.
 
 ## Available endpoints
 
 ```text
 GET  /
 GET  /health
+GET  /health/ready
 POST /auth/register
 POST /auth/login
 POST /auth/refresh

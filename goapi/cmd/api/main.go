@@ -1,10 +1,15 @@
 package main
 
 import (
-	"fmt"
+	"context"
+	"errors"
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
 
 	"buddhadeb/goapi/internal/config"
 	"buddhadeb/goapi/internal/handlers"
@@ -12,90 +17,95 @@ import (
 	"buddhadeb/goapi/internal/models"
 	"buddhadeb/goapi/internal/repository"
 	"buddhadeb/goapi/internal/routes"
+	"buddhadeb/goapi/pkg/utils"
 
 	"github.com/go-chi/chi/v5"
 	chiMW "github.com/go-chi/chi/v5/middleware"
+	"github.com/jackc/pgx/v5"
 	"github.com/joho/godotenv"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
-// func helloHandler(w http.ResponseWriter, r *http.Request) {
-// 	fmt.Fprintln(w, "Hello, World!")
-// }
-
-// func healthHandler(w http.ResponseWriter, r *http.Request) {
-// 	w.Header().Set("Content-Type", "application/json")
-// 	w.Write([]byte(`{"status":"ok"}`))
-// }
-
 func main() {
-
-	// fmt.Println("Hello server is running")
-
-	// http.HandleFunc("/", helloHandler)
-	// http.HandleFunc("/health", healthHandler)
-
-	// log.Println("Server running at http://localhost:8080")
-	// log.Fatal(http.ListenAndServe(":8080", nil))
-
-	if err := godotenv.Load("../../.env"); err != nil {
-		log.Fatal("Error loading .env: ", err)
+	vercelEnv := os.Getenv("VERCEL_ENV")
+	deployedOnVercel := vercelEnv != "development" && (vercelEnv != "" || os.Getenv("VERCEL") == "1")
+	if !deployedOnVercel {
+		loadLocalEnv()
 	}
+
 	authConfig, err := config.LoadAuthConfig()
 	if err != nil {
 		log.Fatal("Authentication configuration failed: ", err)
 	}
+	if deployedOnVercel && !authConfig.CookieSecure {
+		log.Fatal("COOKIE_SECURE must be true on Vercel deployments")
+	}
 
-	port := os.Getenv("PORT")
+	port := strings.TrimSpace(os.Getenv("PORT"))
+	if port == "" {
+		port = "8080"
+	}
+	if portNumber, err := strconv.ParseUint(port, 10, 16); err != nil || portNumber == 0 {
+		log.Fatal("PORT must be an integer between 1 and 65535")
+	}
+
 	appName := os.Getenv("APP_NAME")
+	if appName == "" {
+		appName = "Go API"
+	}
 
-	log.Printf("<Starting %s on port %s>", appName, port)
-	fmt.Printf("http://localhost:%s\n", port)
+	// Preserve automatic migrations for local setups created before AUTO_MIGRATE was added.
+	var autoMigrate bool
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("AUTO_MIGRATE"))) {
+	case "", "true":
+		autoMigrate = !deployedOnVercel
+	case "false":
+	default:
+		log.Fatal("AUTO_MIGRATE must be true or false")
+	}
 
-	// db connection
-	dsn := os.Getenv("DB_URL")
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	dsn := strings.TrimSpace(os.Getenv("DB_URL"))
+	if dsn == "" {
+		log.Fatal("DB_URL is required")
+	}
+	if _, err := pgx.ParseConfig(dsn); err != nil {
+		log.Fatal("DB_URL must be a valid PostgreSQL connection string")
+	}
+
+	// Let readiness report database outages when startup migrations are disabled.
+	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{DisableAutomaticPing: true})
 	if err != nil {
-		log.Fatal("❌ DB connection failed:", err)
+		log.Fatal("Database initialization failed")
 	}
-	fmt.Println("✅ DB connected:", db)
-
-	// automigrate
-	// after db connection:
-	if err := db.AutoMigrate(
-		&models.User{},
-		&models.UserSession{},
-		&models.SalaryCycle{},
-		&models.Account{},
-		&models.Category{},
-		&models.Transaction{},
-		&models.BudgetAllocation{},
-		&models.FinancialGoal{},
-		&models.GoalContribution{},
-		&models.UserSetting{},
-		&models.CycleSummary{},
-	); err != nil {
-		log.Fatal("❌ Table migration failed:", err)
-	} else {
-		fmt.Println("✅ Table migrated")
+	sqlDB, err := db.DB()
+	if err != nil {
+		log.Fatal("Failed to get database connection pool: ", err)
 	}
-	// create a user
-	// newUser := models.User{Name: "Example", Email: "example@example.test"}
-	// result := db.Create(&newUser)
-	// fmt.Println("✅ User created:", result.RowsAffected, "row(s) affected")
+	sqlDB.SetMaxOpenConns(5)
+	sqlDB.SetMaxIdleConns(2)
+	sqlDB.SetConnMaxLifetime(5 * time.Minute)
+	sqlDB.SetConnMaxIdleTime(2 * time.Minute)
 
-	// fetch users
-	// var users []models.User
-	// db.Find(&users)
-	// fmt.Println("All users:", users)
+	if autoMigrate {
+		if err := db.AutoMigrate(
+			&models.User{},
+			&models.UserSession{},
+			&models.SalaryCycle{},
+			&models.Account{},
+			&models.Category{},
+			&models.Transaction{},
+			&models.BudgetAllocation{},
+			&models.FinancialGoal{},
+			&models.GoalContribution{},
+			&models.UserSetting{},
+			&models.CycleSummary{},
+		); err != nil {
+			log.Fatal("Database migration failed: ", err)
+		}
+		log.Print("Database migrations completed")
+	}
 
-	// get user by id
-	// var user models.User
-	// db.First(&user, 2) // find user with integer primary key
-	// fmt.Println("User with ID 2:", user)
-
-	// router
 	r := chi.NewRouter()
 	r.Use(chiMW.Logger)
 	r.Use(middleware.CORS(authConfig.CORSAllowedOrigins))
@@ -105,7 +115,24 @@ func main() {
 	})
 
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
 		w.Write([]byte(`{"status":"ok"}`))
+	})
+	r.Get("/health/ready", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+
+		if err := sqlDB.PingContext(ctx); err != nil {
+			if err := utils.WriteErrorResponse(w, http.StatusServiceUnavailable, "database is unavailable"); err != nil {
+				log.Printf("Failed to write readiness response: %v", err)
+			}
+			return
+		}
+		if err := utils.WriteResponse(w, http.StatusOK, "success", "database is ready", nil); err != nil {
+			log.Printf("Failed to write readiness response: %v", err)
+		}
 	})
 
 	userRepo := repository.NewUserRepository(db)
@@ -133,6 +160,19 @@ func main() {
 	routes.RegisterCategoryRoutes(r, categoryHandler, requireAuth)
 	routes.RegisterSettingsRoutes(r, settingsHandler, requireAuth)
 
-	// fmt.Println("running on :8080")
-	log.Fatal(http.ListenAndServe(":8080", r))
+	log.Printf("Starting %s on port %s", appName, port)
+	log.Fatal(http.ListenAndServe(":"+port, r))
+}
+
+func loadLocalEnv() {
+	// Load the module-root file first from either supported working directory.
+	envFiles := []string{".env", filepath.Join("cmd", "api", ".env")}
+	if cwd, err := os.Getwd(); err == nil && filepath.Base(cwd) == "api" && filepath.Base(filepath.Dir(cwd)) == "cmd" {
+		envFiles = []string{filepath.Join("..", "..", ".env"), ".env"}
+	}
+	for _, path := range envFiles {
+		if err := godotenv.Load(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			log.Printf("Could not load environment file %s", path)
+		}
+	}
 }
