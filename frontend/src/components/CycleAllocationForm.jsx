@@ -188,7 +188,7 @@ export default function CycleAllocationForm({ cycleId }) {
       ) : (
         <p className="text-sm text-muted-foreground">
           Create a category to start planning.{' '}
-          <Link to="/categories" className="font-medium text-primary underline underline-offset-4">Go to categories</Link>
+          <Link to="/categories" className="font-medium text-selection underline underline-offset-4">Go to categories</Link>
         </p>
       )}
 

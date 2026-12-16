@@ -171,7 +171,7 @@ export default function ActiveCycleActivity() {
           ) : (
             <p className="py-3 text-sm text-muted-foreground">
               Start a salary cycle to see budget activity.{' '}
-              <Link to="/cycles" className="font-medium text-primary underline underline-offset-4">Go to salary cycles</Link>
+              <Link to="/cycles" className="font-medium text-selection underline underline-offset-4">Go to salary cycles</Link>
             </p>
           )}
         </CardContent>

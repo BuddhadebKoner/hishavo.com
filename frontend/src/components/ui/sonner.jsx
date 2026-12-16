@@ -15,7 +15,7 @@ const Toaster = ({
       className="toaster group"
       icons={{
         success: (
-          <CircleCheckIcon className="size-4 text-primary" />
+          <CircleCheckIcon className="size-4 text-selection" />
         ),
         info: (
           <InfoIcon className="size-4" />

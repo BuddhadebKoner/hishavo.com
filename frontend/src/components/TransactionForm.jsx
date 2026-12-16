@@ -250,7 +250,7 @@ export default function TransactionForm({ compact = false, initialType = 'expens
       {activeCycleQuery.isSuccess && !activeCycle?.id && (
         <div className="rounded-lg border border-dashed p-4 text-sm">
           <p className="font-medium">Start a salary cycle to record a transaction</p>
-          <Link className="mt-2 inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline" to="/cycles">
+          <Link className="mt-2 inline-flex min-h-11 items-center text-selection underline-offset-4 hover:underline" to="/cycles">
             Go to salary cycles
           </Link>
         </div>
@@ -268,7 +268,7 @@ export default function TransactionForm({ compact = false, initialType = 'expens
         <div className="rounded-lg border border-dashed p-4 text-sm">
           <p className="font-medium">An account is required</p>
           <p className="mt-1 text-muted-foreground">Create an account before recording income or spending.</p>
-          <Link className="mt-2 inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline" to="/accounts">
+          <Link className="mt-2 inline-flex min-h-11 items-center text-selection underline-offset-4 hover:underline" to="/accounts">
             Set up an account
           </Link>
         </div>

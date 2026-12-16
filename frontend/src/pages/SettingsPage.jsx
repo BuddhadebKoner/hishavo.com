@@ -170,11 +170,11 @@ export default function SettingsPage() {
                   />
                 </div>
                 <label className="flex min-h-11 items-center gap-3 rounded-xl border bg-muted/30 px-3 py-2 text-sm">
-                  <input type="checkbox" name="autoCarryForward" className="size-4 shrink-0 accent-primary" defaultChecked={settings.auto_carry_forward === true} />
+                  <input type="checkbox" name="autoCarryForward" className="size-4 shrink-0 accent-ring" defaultChecked={settings.auto_carry_forward === true} />
                   Carry a cycle's closing balance into the next cycle by default
                 </label>
                 <label className="flex min-h-11 items-center gap-3 rounded-xl border bg-muted/30 px-3 py-2 text-sm">
-                  <input type="checkbox" name="notificationsEnabled" className="size-4 shrink-0 accent-primary" defaultChecked={settings.notifications_enabled === true} />
+                  <input type="checkbox" name="notificationsEnabled" className="size-4 shrink-0 accent-ring" defaultChecked={settings.notifications_enabled === true} />
                   Enable budget and cycle notifications
                 </label>
               </section>

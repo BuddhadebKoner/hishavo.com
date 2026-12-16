@@ -492,7 +492,7 @@ export default function SalaryCyclesPage() {
                   <p className="mt-1 text-muted-foreground">
                     The cycle salary is deposited into an account and tracked as an income transaction.
                   </p>
-                  <Link className="mt-2 inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline" to="/accounts">
+                  <Link className="mt-2 inline-flex min-h-11 items-center text-selection underline-offset-4 hover:underline" to="/accounts">
                     Set up an account
                   </Link>
                 </div>
