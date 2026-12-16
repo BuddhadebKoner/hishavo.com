@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { LoaderCircle, LogIn } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import PageHeader from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -10,11 +10,9 @@ import { Label } from '@/components/ui/label'
 import { useAuth } from '@/context/AuthContext'
 
 export default function LoginPage() {
-  const navigate = useNavigate()
   const { login } = useAuth()
   const loginMutation = useMutation({
     mutationFn: ({ email, password }) => login(email, password),
-    onSuccess: () => navigate('/home', { replace: true }),
     onError: (error) => {
       toast.error(error.response?.data?.msg || 'Unable to log in. Please try again.')
     },

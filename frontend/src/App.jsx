@@ -1,7 +1,9 @@
-import { createBrowserRouter, Navigate } from 'react-router-dom'
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
 import AuthLayout from './_auth/AuthLayout'
 import RootLayout from './_root/RootLayout'
 import ProtectedRoute from './components/ProtectedRoute'
+import SplashScreen from './components/SplashScreen'
+import { useAuth } from './context/AuthContext'
 import HomePage from './pages/HomePage'
 import DashboardPage from './pages/DashboardPage'
 import LoginPage from './pages/LoginPage'
@@ -15,10 +17,15 @@ import CategoriesPage from './pages/CategoriesPage'
 import AnalysisPage from './pages/AnalysisPage'
 import SettingsPage from './pages/SettingsPage'
 
-export const router = createBrowserRouter([
+function StartupRedirect() {
+  const { isAuthenticated } = useAuth()
+  return <Navigate to={isAuthenticated ? '/home' : '/login'} replace />
+}
+
+const router = createBrowserRouter([
   {
     path: '/',
-    element: <Navigate to="/home" replace />,
+    element: <StartupRedirect />,
   },
   {
     element: <AuthLayout />,
@@ -48,3 +55,8 @@ export const router = createBrowserRouter([
     ],
   },
 ])
+
+export default function App() {
+  const { isLoading } = useAuth()
+  return isLoading ? <SplashScreen /> : <RouterProvider router={router} />
+}

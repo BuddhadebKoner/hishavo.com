@@ -41,12 +41,8 @@ export function AuthProvider({ children }) {
     dispatch({ type: 'SET_LOADING', isLoading: true })
 
     async function rehydrateSession() {
-      if (!localStorage.getItem('auth_user')) {
-        if (active) dispatch({ type: 'SET_LOADING', isLoading: false })
-        return
-      }
-
       try {
+        if (!localStorage.getItem('auth_user')) return
         const response = await authService.getMe()
         if (active) dispatch({ type: 'SET_USER', user: response.data })
       } catch {

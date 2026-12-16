@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { LoaderCircle, UserPlus } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import PageHeader from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -10,11 +10,9 @@ import { Label } from '@/components/ui/label'
 import { useAuth } from '@/context/AuthContext'
 
 export default function RegisterPage() {
-  const navigate = useNavigate()
   const { register } = useAuth()
   const registerMutation = useMutation({
     mutationFn: ({ name, email, password }) => register(name, email, password),
-    onSuccess: () => navigate('/home', { replace: true }),
     onError: (error) => {
       toast.error(error.response?.data?.msg || 'Unable to register. Please try again.')
     },
