@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react'
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useMatch, useNavigate } from 'react-router-dom'
+import AppLogo from '@/components/AppLogo'
 import FinanceActionDialog from '@/components/FinanceActionDialog'
 import { Button } from '@/components/ui/button'
 import ThemeToggle from '@/components/ThemeToggle'
@@ -117,17 +118,21 @@ export default function RootLayout() {
 
   return (
     <div className="min-h-screen pt-[env(safe-area-inset-top)] pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
-      <header className={`border-b ${isHome ? 'hidden md:block' : ''}`}>
+      <header className="border-b">
         <div className="mx-auto flex min-w-0 max-w-5xl items-center gap-2 px-4 py-2 sm:px-6">
           <div className="hidden md:block">
             <Button variant="ghost" size="icon" className="size-11" aria-label="Open navigation menu" aria-haspopup="dialog" aria-expanded={menuOpen} aria-controls="all-pages" onClick={openMenu}>
               <Menu aria-hidden="true" />
             </Button>
           </div>
-          <Link className="min-w-0 flex-1 font-semibold tracking-tight [overflow-wrap:anywhere]" to="/home">Finance App</Link>
-          <Button type="button" variant="ghost" className="h-11 gap-2 rounded-xl px-2 md:hidden" aria-haspopup="dialog" aria-expanded={menuOpen} aria-controls="all-pages" onClick={openMenu}>
-            <Grid2X2 className="size-4" aria-hidden="true" /> All
-          </Button>
+          <Link to="/home" aria-label="hishavo home" className="mr-auto rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            <AppLogo />
+          </Link>
+          {!isHome && (
+            <Button type="button" variant="ghost" className="h-11 gap-2 rounded-xl px-2 md:hidden" aria-haspopup="dialog" aria-expanded={menuOpen} aria-controls="all-pages" onClick={openMenu}>
+              <Grid2X2 className="size-4" aria-hidden="true" /> All
+            </Button>
+          )}
           <ThemeToggle />
         </div>
       </header>
@@ -147,7 +152,10 @@ export default function RootLayout() {
           onClick={(event) => event.stopPropagation()}
         >
           <div className="flex shrink-0 items-center justify-between gap-3 border-b px-4 py-2 md:px-0">
-            <h2 id="navigation-title" className="text-lg font-semibold tracking-tight">All pages</h2>
+            <h2 id="navigation-title" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+              <AppLogo compact alt="" />
+              All pages
+            </h2>
             <Button
               variant="ghost"
               size="icon"

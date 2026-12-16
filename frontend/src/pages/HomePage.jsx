@@ -7,7 +7,6 @@ import {
 } from 'lucide-react'
 import { Link, useOutletContext } from 'react-router-dom'
 import TransactionList from '@/components/TransactionList'
-import ThemeToggle from '@/components/ThemeToggle'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { categoryIcon, transactionCategoryOptions } from '@/constants/transactionOptions'
@@ -235,12 +234,9 @@ export default function HomePage() {
           <h1 className="text-lg leading-tight font-semibold tracking-tight [overflow-wrap:anywhere]">{user?.name ? `Hi, ${user.name}` : 'Welcome back'}</h1>
           <p className="mt-0.5 text-[13px] text-muted-foreground">Good to see you again</p>
         </div>
-        <div className="flex shrink-0 items-center">
-          <div className="md:hidden"><ThemeToggle /></div>
-          <Link to="/settings" aria-label="Settings" className={buttonVariants({ variant: 'ghost', size: 'icon', className: 'size-11' })}>
-            <Settings className="size-5" aria-hidden="true" />
-          </Link>
-        </div>
+        <Link to="/settings" aria-label="Settings" className={buttonVariants({ variant: 'ghost', size: 'icon', className: 'size-11' })}>
+          <Settings className="size-5" aria-hidden="true" />
+        </Link>
       </header>
 
       <div className="min-w-0 space-y-5">
