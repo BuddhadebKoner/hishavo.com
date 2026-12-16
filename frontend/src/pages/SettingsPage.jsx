@@ -11,10 +11,11 @@ import { Label } from '@/components/ui/label'
 import { getSettings, updateSettings } from '@/services/settingsService'
 
 const commonTimezones = ['Asia/Kolkata', 'UTC', 'America/New_York', 'Europe/London', 'Asia/Dubai']
+const themeOptions = ['system', 'light', 'dark']
 
 export default function SettingsPage() {
   const queryClient = useQueryClient()
-  const { setTheme } = useTheme()
+  const { theme, setTheme } = useTheme()
   const settingsQuery = useQuery({
     queryKey: ['settings'],
     queryFn: getSettings,
@@ -29,8 +30,12 @@ export default function SettingsPage() {
   }, [settingsQuery.isError, settingsQuery.error])
 
   useEffect(() => {
-    if (['system', 'light', 'dark'].includes(settings?.theme)) {
-      setTheme(settings.theme)
+    if (!themeOptions.includes(settings?.theme)) return
+    try {
+      // Use the account preference when the browser has no choice saved yet.
+      if (!themeOptions.includes(localStorage.getItem('theme'))) setTheme(settings.theme)
+    } catch {
+      // The active theme can still be changed when storage is unavailable.
     }
   }, [settings?.theme, setTheme])
 
@@ -38,7 +43,7 @@ export default function SettingsPage() {
     mutationFn: updateSettings,
     onSuccess: async (response) => {
       queryClient.setQueryData(['settings'], response)
-      if (['system', 'light', 'dark'].includes(response.data?.theme)) {
+      if (themeOptions.includes(response.data?.theme)) {
         setTheme(response.data.theme)
       }
       toast.success('Settings saved.')
@@ -123,13 +128,14 @@ export default function SettingsPage() {
                 <div className="space-y-2">
                   <Label htmlFor="theme">Theme</Label>
                   <select
+                    key={theme}
                     id="theme"
                     name="theme"
-                    defaultValue={settings.theme || 'system'}
+                    defaultValue={themeOptions.includes(theme) ? theme : settings.theme || 'system'}
                     className="finance-select"
                   >
-                    {['system', 'light', 'dark'].map((theme) => (
-                      <option key={theme} value={theme}>{theme[0].toUpperCase() + theme.slice(1)}</option>
+                    {themeOptions.map((option) => (
+                      <option key={option} value={option}>{option[0].toUpperCase() + option.slice(1)}</option>
                     ))}
                   </select>
                 </div>

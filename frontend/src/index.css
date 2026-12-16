@@ -21,6 +21,10 @@
     --color-chart-3: var(--chart-3);
     --color-chart-2: var(--chart-2);
     --color-chart-1: var(--chart-1);
+    --color-chart-actual: var(--chart-actual);
+    --color-chart-planned: var(--chart-planned);
+    --color-chart-track: var(--chart-track);
+    --color-scrim: var(--scrim);
     --color-ring: var(--ring);
     --color-input: var(--input);
     --color-border: var(--border);
@@ -52,78 +56,82 @@
 }
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --selection: oklch(0.43 0.17 252);
-    --selection-border: oklch(0.55 0.2 252);
-    --selection-surface: oklch(0.96 0.025 252);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
+    --brand-accent: #02775d;
+    --background: #f5f9f7;
+    --foreground: #0f1211;
+    --card: #ffffff;
+    --popover: #ffffff;
+    --primary: var(--brand-accent);
+    --primary-foreground: #ffffff;
+    --muted: #e8f2ed;
+    --muted-foreground: #4e635a;
+    --selection: #12614c;
+    --selection-border: #46836f;
+    --selection-surface: #e3f5ee;
+    --destructive: #b42336;
+    --border: #d4e3dc;
+    --input: #758d81;
+    --scrim: rgb(9 20 16 / 48%);
+
+    --action-top: #147c63;
+    --action-bottom: var(--primary);
+    --canvas-tint: 14%;
+    --surface-tint: 10%;
+    --surface-sheen: rgb(255 255 255 / 64%);
+    --surface-shadow: inset 0 1px 0 var(--surface-sheen), 0 3px 12px rgb(15 37 28 / 7%);
+    --overlay-shadow: inset 0 1px 0 var(--surface-sheen), 0 16px 48px rgb(15 37 28 / 18%);
+
+    --card-foreground: var(--foreground);
+    --popover-foreground: var(--foreground);
+    --secondary: var(--muted);
+    --secondary-foreground: var(--foreground);
+    --accent: var(--selection-surface);
+    --accent-foreground: var(--selection);
+    --ring: var(--primary);
+    --chart-actual: var(--primary);
+    --chart-planned: var(--muted-foreground);
+    --chart-track: var(--muted);
+    --chart-1: var(--chart-actual);
+    --chart-2: var(--chart-planned);
+    --chart-3: var(--selection-border);
+    --chart-4: var(--foreground);
+    --chart-5: var(--destructive);
     --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    --sidebar: var(--popover);
+    --sidebar-foreground: var(--popover-foreground);
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
+    --sidebar-accent: var(--selection-surface);
+    --sidebar-accent-foreground: var(--selection);
+    --sidebar-border: var(--border);
+    --sidebar-ring: var(--ring);
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --selection: oklch(0.79 0.12 250);
-    --selection-border: oklch(0.65 0.19 252);
-    --selection-surface: oklch(0.25 0.04 252);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+    --brand-accent: #047a64;
+    --background: #0d0d0d;
+    --foreground: #f7f7f7;
+    --card: #141b18;
+    --popover: #19231f;
+    --primary: #61d7b1;
+    --primary-foreground: #0d1b16;
+    --muted: #21312a;
+    --muted-foreground: #a0b5ab;
+    --selection: #a5e9d3;
+    --selection-border: #428e75;
+    --selection-surface: #173d33;
+    --destructive: #ff8a92;
+    --border: #31473d;
+    --input: #627d70;
+    --scrim: rgb(0 0 0 / 64%);
+
+    --action-top: var(--primary);
+    --action-bottom: #4dbd9a;
+    --canvas-tint: 24%;
+    --surface-tint: 16%;
+    --surface-sheen: rgb(237 255 248 / 8%);
+    --surface-shadow: inset 0 1px 0 var(--surface-sheen), 0 4px 14px rgb(0 0 0 / 24%);
+    --overlay-shadow: inset 0 1px 0 var(--surface-sheen), 0 18px 52px rgb(0 0 0 / 44%);
 }
 
 @layer base {
@@ -132,6 +140,8 @@
     }
   body {
     @apply bg-background text-foreground;
+    background-image: radial-gradient(ellipse 48rem 34rem at 50% -11rem, color-mix(in oklab, var(--brand-accent) var(--canvas-tint), transparent), transparent);
+    background-repeat: no-repeat;
     }
   html {
     @apply font-sans;
@@ -139,16 +149,47 @@
 }
 
 @layer components {
+  .surface-raised,
+  .surface-popover {
+    background-image:
+      linear-gradient(180deg, var(--surface-sheen), transparent 5rem),
+      linear-gradient(135deg, color-mix(in oklab, var(--brand-accent) var(--surface-tint), transparent), transparent 78%);
+    box-shadow: var(--surface-shadow);
+  }
+
+  .surface-popover {
+    box-shadow: var(--overlay-shadow);
+  }
+
+  .surface-navigation {
+    background-image: linear-gradient(180deg, var(--surface-sheen), transparent);
+  }
+
+  .primary-action {
+    background-image: linear-gradient(165deg, var(--action-top), var(--action-bottom));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%), 0 2px 5px color-mix(in oklab, var(--brand-accent) 24%, transparent);
+  }
+
+  @media (hover: hover) {
+    .primary-action:not(:disabled, [data-disabled]):hover {
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / 34%), 0 3px 9px color-mix(in oklab, var(--brand-accent) 34%, transparent);
+    }
+  }
+
+  .primary-action:not(:disabled, [data-disabled]):active {
+    box-shadow: inset 0 2px 4px rgb(0 0 0 / 20%);
+  }
+
   .finance-page {
     @apply mx-auto w-full max-w-5xl space-y-5 px-4 pt-4 pb-6;
   }
 
   .finance-select {
-    @apply h-11 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-base text-foreground outline-none;
+    @apply h-11 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-base text-foreground outline-none;
   }
 
   .finance-select:focus-visible {
-    @apply border-ring ring-2 ring-ring/50;
+    @apply border-ring ring-2 ring-ring ring-offset-2 ring-offset-background;
   }
 
   .finance-select:disabled {
@@ -182,13 +223,13 @@
   }
 
   .finance-dialog {
-    @apply fixed inset-x-0 bottom-0 m-0 w-full max-w-none overflow-y-auto overscroll-contain rounded-t-2xl border border-b-0 bg-background p-0 text-foreground;
+    @apply fixed inset-x-0 bottom-0 m-0 w-full max-w-none overflow-y-auto overscroll-contain rounded-t-2xl border border-b-0 bg-popover p-0 text-popover-foreground;
     max-height: calc(100dvh - max(1rem, env(safe-area-inset-top)));
     padding-bottom: env(safe-area-inset-bottom);
   }
 
   .finance-dialog::backdrop {
-    background: rgb(0 0 0 / 50%);
+    background-color: var(--scrim);
   }
 
   @media (width >= 40rem) {

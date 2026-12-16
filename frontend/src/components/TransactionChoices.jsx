@@ -13,8 +13,8 @@ export default function TransactionChoices({
     ? 'min-h-20 w-full flex-col justify-center rounded-xl px-2 py-3 sm:min-h-24'
     : segmented ? 'min-h-11 w-full justify-center rounded-lg border-transparent px-1 text-xs' : 'min-h-11 rounded-full px-3 py-2'
   const surface = segmented
-    ? 'text-muted-foreground peer-checked:border-border peer-checked:bg-background peer-checked:text-foreground'
-    : 'border-input bg-background text-foreground peer-checked:border-selection-border peer-checked:bg-selection-surface peer-checked:text-selection'
+    ? 'text-muted-foreground peer-checked:border-selection-border peer-checked:bg-selection-surface peer-checked:text-selection'
+    : 'border-input bg-card text-foreground peer-checked:border-selection-border peer-checked:bg-selection-surface peer-checked:text-selection'
 
   return (
     <fieldset

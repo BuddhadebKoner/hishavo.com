@@ -105,14 +105,14 @@ function BalanceCard({ accountsQuery, cycleQuery, openTransaction }) {
         )}
 
         <div className="space-y-2 pt-1">
-          <Button className="h-13 w-full gap-2 rounded-xl text-base dark:bg-foreground dark:hover:bg-foreground/90" type="button" aria-haspopup="dialog" onClick={(event) => openTransaction('expense', '', event.currentTarget)}>
+          <Button className="h-13 w-full gap-2 rounded-xl text-base" type="button" aria-haspopup="dialog" onClick={(event) => openTransaction('expense', '', event.currentTarget)}>
             <Plus className="size-5" aria-hidden="true" /> Add expense
           </Button>
           <div className="grid grid-cols-2 gap-2">
-            <Button className="h-11 w-full gap-2 rounded-xl bg-transparent dark:bg-transparent" type="button" variant="outline" aria-haspopup="dialog" onClick={(event) => openTransaction('income', '', event.currentTarget)}>
+            <Button className="h-11 w-full gap-2 rounded-xl" type="button" variant="outline" aria-haspopup="dialog" onClick={(event) => openTransaction('income', '', event.currentTarget)}>
               <ArrowUp className="size-4" aria-hidden="true" /> Add income
             </Button>
-            <Link className={buttonVariants({ variant: 'outline', className: 'h-11 w-full gap-2 rounded-xl bg-transparent dark:bg-transparent' })} to="/accounts#transfer">
+            <Link className={buttonVariants({ variant: 'outline', className: 'h-11 w-full gap-2 rounded-xl' })} to="/accounts#transfer">
               <ArrowLeftRight className="size-4" aria-hidden="true" /> Transfer
             </Link>
           </div>
@@ -170,8 +170,8 @@ function ActiveBudget({ cycleQuery }) {
 
             {utilization !== null && !activityError && (
               <div className="flex items-center gap-3">
-                <div className="h-2 flex-1 overflow-hidden rounded-full bg-foreground/15" role="progressbar" aria-label="Budget utilization" aria-valuenow={Math.min(100, Math.round(utilization * 100))} aria-valuetext={percentFormatter.format(utilization)}>
-                  <div className="h-full rounded-full bg-primary transition-[width] duration-200 motion-reduce:transition-none" style={{ width: `${Math.min(1, utilization) * 100}%` }} />
+                <div className="h-2 flex-1 overflow-hidden rounded-full bg-chart-track" role="progressbar" aria-label="Budget utilization" aria-valuenow={Math.min(100, Math.round(utilization * 100))} aria-valuetext={percentFormatter.format(utilization)}>
+                  <div className={`h-full rounded-full transition-[width] duration-200 motion-reduce:transition-none ${utilization > 1 ? 'bg-destructive' : 'bg-chart-actual'}`} style={{ width: `${Math.min(1, utilization) * 100}%` }} />
                 </div>
                 <span className="text-xs text-muted-foreground tabular-nums" aria-hidden="true">{percentFormatter.format(utilization)}</span>
               </div>
@@ -253,11 +253,11 @@ export default function HomePage() {
           ) : (
             <div className="grid grid-cols-4 gap-2">
               {quickCategories.map(({ value, label, category }) => (
-                <Button key={value} className={`${tileClass} min-h-20 border-border bg-card py-2 dark:bg-card`} type="button" variant="outline" aria-haspopup="dialog" onClick={(event) => openTransaction('expense', value, event.currentTarget)}>
+                <Button key={value} className={`${tileClass} surface-raised min-h-20 border-border py-2`} type="button" variant="outline" aria-haspopup="dialog" onClick={(event) => openTransaction('expense', value, event.currentTarget)}>
                   <CategoryMark category={category} className="size-9 rounded-xl text-xl" /> {label}
                 </Button>
               ))}
-              <Button className={`${tileClass} min-h-20 border-border bg-card py-2 dark:bg-card`} type="button" variant="outline" aria-haspopup="dialog" onClick={(event) => openCategoryPicker(event.currentTarget)}>
+              <Button className={`${tileClass} surface-raised min-h-20 border-border py-2`} type="button" variant="outline" aria-haspopup="dialog" onClick={(event) => openCategoryPicker(event.currentTarget)}>
                 <Grid2X2 className="size-6" aria-hidden="true" /> More
               </Button>
             </div>
@@ -276,7 +276,7 @@ export default function HomePage() {
           </div>
           <div className="grid grid-cols-4 gap-2">
             {shortcuts.map(({ label, to, Icon }) => (
-              <Link key={label} to={to} className={buttonVariants({ variant: 'ghost', className: `${tileClass} min-h-16 bg-card hover:bg-muted` })}>
+              <Link key={label} to={to} className={buttonVariants({ variant: 'outline', className: `${tileClass} surface-raised min-h-16 border-border` })}>
                 <Icon className="size-6" aria-hidden="true" /> {label}
               </Link>
             ))}

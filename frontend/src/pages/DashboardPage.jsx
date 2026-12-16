@@ -114,13 +114,13 @@ export default function DashboardPage() {
       <dialog
         ref={passwordDialogRef}
         aria-labelledby="change-password-title"
-        className="finance-dialog"
+        className="finance-dialog surface-popover"
         onClose={() => setPasswordDialogOpen(false)}
         onClick={(event) => {
           if (event.target === event.currentTarget) passwordDialogRef.current?.close()
         }}
       >
-        <Card className="rounded-none border-0 bg-background">
+        <Card className="rounded-none border-0 bg-transparent bg-none shadow-none">
           <CardHeader className="flex items-start justify-between gap-4">
             <div>
               <h2 id="change-password-title" className="text-lg font-semibold tracking-tight">

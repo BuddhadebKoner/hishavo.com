@@ -1,20 +1,37 @@
-# Home page design
+# hishavo frontend design
 
-`/home` is the authenticated landing page for everyday finance tasks. The page puts the account balance and **Add expense** first, followed by quick expense categories, the active budget, financial shortcuts, and recent transactions. The design uses the app’s existing Shadcn theme and switches with the app’s light, dark, or system preference.
+`/home` is the authenticated landing page for everyday finance tasks. The page puts the account balance and **Add expense** first, followed by quick expense categories, the active budget, financial shortcuts, and recent transactions. Its typography, controls, and spacing guide the rest of the frontend.
 
-## Color and surfaces
+## Brand and theme
 
-Use the semantic CSS variables in the application theme. The Home canvas, bottom navigation, and transaction panel use `--background`. The balance and budget cards, shortcut tiles, and transaction list use `--card`. The avatar, transaction icon containers, and loading placeholders use `--muted`.
+The logo provides the color anchors for the hishavo theme. The light wordmark uses approximately `#02775D` teal and `#0F1211` ink on near-white. The dark wordmark uses approximately `#047A64` teal and `#F7F7F7` ink on `#0D0D0D`. The frontend applies the logo-derived palette through shared CSS tokens. [Light wordmark](frontend/public/Hishavo_light.png) · [Dark wordmark](frontend/public/Hishavo_dark.png) · [Current theme](frontend/src/index.css)
 
-- **Canvas and text.** `--background` is `oklch(1 0 0)` in light mode and `oklch(0.145 0 0)` in dark mode. `--foreground` is `oklch(0.145 0 0)` in light mode and `oklch(0.985 0 0)` in dark mode.
-- **Cards.** `--card` is `oklch(1 0 0)` in light mode and `oklch(0.205 0 0)` in dark mode. `--card-foreground` follows the foreground values. The balance and budget cards use a thin border for definition.
-- **Muted surfaces and text.** `--muted` is `oklch(0.97 0 0)` in light mode and `oklch(0.269 0 0)` in dark mode. `--muted-foreground` is `oklch(0.556 0 0)` in light mode and `oklch(0.708 0 0)` in dark mode. Use muted text for captions, inactive navigation, dates, and secondary links.
-- **Primary actions.** `--primary` is `oklch(0.205 0 0)` in light mode and `oklch(0.922 0 0)` in dark mode. `--primary-foreground` is `oklch(0.985 0 0)` in light mode and `oklch(0.205 0 0)` in dark mode. In dark mode, **Add expense** and the central **Add** control use the brighter `--foreground` for their fill. The budget bar uses `--primary` over a 15% foreground track.
-- **Borders and focus.** `--border` and `--input` are both `oklch(0.922 0 0)` in light mode. In dark mode, they are `oklch(1 0 0 / 10%)` and `oklch(1 0 0 / 15%)`, respectively. `--ring` is `oklch(0.708 0 0)` in light mode and `oklch(0.556 0 0)` in dark mode.
-- **Errors and overspending.** `--destructive` is `oklch(0.577 0.245 27.325)` in light mode and `oklch(0.704 0.191 22.216)` in dark mode. The accompanying text identifies the error or over-budget amount.
-- **Form selections.** The transaction type selector uses a muted track and a background-colored selected segment. Selected category and account chips use `--selection` for text, `--selection-border` for the outline, and `--selection-surface` for the fill. The light values are `oklch(0.43 0.17 252)`, `oklch(0.55 0.2 252)`, and `oklch(0.96 0.025 252)`. The corresponding dark values are `oklch(0.79 0.12 250)`, `oklch(0.65 0.19 252)`, and `oklch(0.25 0.04 252)`. The drawer and dialog use a 50% black backdrop.
+- `ThemeProvider` applies the light, dark, or system preference to the document. The logo, canvas, controls, overlays, and charts follow the resolved mode. Settings shows the active browser preference and uses the saved account preference if the browser has no choice yet. Saving a theme in Settings applies it to the browser and account. [Theme provider](frontend/src/context/ThemeProvider.jsx) · [Theme settings](frontend/src/pages/SettingsPage.jsx)
+- Use the landscape wordmark in the signed-in header, authentication header, and startup splash. The square mark identifies the navigation menu. The favicon follows the system appearance and the Apple touch icon uses the light square mark. Give the opaque PNG artwork enough space to read on its own background. [Logo component](frontend/src/components/AppLogo.jsx) · [Browser icons](frontend/index.html)
+- The splash shows the wordmark and **Checking your session…** while the startup check runs. A valid session opens Home or the protected deep link. A signed-out session opens **Sign in**. The status stays readable with reduced motion. [Splash screen](frontend/src/components/SplashScreen.jsx) · [App routes](frontend/src/App.jsx)
 
-The exact theme definitions live in [index.css](frontend/src/index.css).
+### Palette and semantic tokens
+
+Define the palette in `:root` and its dark values in `.dark`. Keep the `@theme inline` mapping so Tailwind utilities such as `bg-card`, `text-muted-foreground`, and `ring-ring` use the same values. [Theme tokens](frontend/src/index.css)
+
+- **Brand and actions.** Set `--brand-accent` to the sampled teal for each mode. Use `#02775D` with white text for `--primary` and `--primary-foreground` in light mode. Use the brighter mint `#61D7B1` with `#0D1B16` text in dark mode. Use these pairs for the default action, **Add expense**, and the mobile **Add** button.
+- **Canvas and raised surfaces.** Use a lightly tinted `#F5F9F7` canvas, `#0F1211` text, and white cards and popovers in light mode. In dark mode use `#0D0D0D` for the canvas, `#F7F7F7` for text, `#141B18` for cards, and `#19231F` for popovers. Use the foreground color for readable text on each raised surface.
+- **Muted and secondary roles.** Use `#E8F2ED` with `#4E635A` muted text in light mode, and `#21312A` with `#A0B5AB` in dark mode. Share these tones across quiet controls, avatars, loading placeholders, captions, and inactive navigation.
+- **Borders and focus.** Use `#D4E3DC` and `#31473D` as light and dark surface edges. Use `#758D81` and `#627D70` for input boundaries. Use the mode’s primary color for `--ring` and give it space around the component so it remains visible on glossy surfaces.
+- **Selection.** Use `#12614C` text, `#46836F` borders, and `#E3F5EE` fill in light mode. Use `#A5E9D3` text, `#428E75` borders, and `#173D33` fill in dark mode. Apply `--selection`, `--selection-border`, and `--selection-surface` to checked chips and active selections. Keep the transaction category badge’s own color inside the selected chip.
+- **Navigation and overlays.** Derive the sidebar roles from the same surface, accent, and selection values. Share a `--scrim` across the All pages menu, drawers, and dialogs. Start with `rgb(9 20 16 / 48%)` in light mode and `rgb(0 0 0 / 64%)` in dark mode.
+- **Financial states and charts.** Use `--destructive` and explicit text for errors and over-budget amounts. Map `--chart-actual` to `--primary`, `--chart-planned` to `--muted-foreground`, and `--chart-track` to `--muted`. Pair the colors with text labels and use a dashed line for planned activity in line charts.
+
+### Gloss on shared surfaces
+
+- Give the page canvas a faint brand tint. On raised cards, use `color-mix(in oklab, ...)` to blend a small amount of `--brand-accent` into `--card`. Apply a soft top highlight through `--surface-sheen`, a visible edge through `--border`, and a restrained `--surface-shadow` across balance cards, summaries, and authentication cards.
+- Give primary buttons a short tonal gradient from `#147C63` to `#02775D` in light mode and `#61D7B1` to `#4DBD9A` in dark mode. The label colors clear 4.5:1 on both endpoints. Keep hover, pressed, disabled, and keyboard-focus states distinct.
+- Use a solid themed fill under any translucent header or bottom bar. Apply blur only when content can scroll behind the surface and the labels retain contrast. Use strong surface separation for drawers, dialogs, the All pages menu, and toasts.
+- Keep form fields, transaction rows, and chart plotting areas quiet inside their parent surfaces. Reserve the stronger sheen for actions and category badges so small labels and financial values stay easy to scan.
+
+### Dynamic category colors
+
+Use the saved emoji or supported Lucide icon and the category’s exact saved color. `CategoryMark` passes that color into `--category-color`. Mix it with the current theme surface to derive the highlight and edge, and display the unmodified color in the swatch. Missing colors use the muted badge. Use the same badge in Quick expense, category pickers, transaction forms and history, the category list, and budget views. [Category badge](frontend/src/components/CategoryMark.jsx) · [Category gloss](frontend/src/index.css)
 
 ## Typography
 
@@ -50,15 +67,15 @@ Use Lucide line icons with the surrounding text color. Labeled icons are decorat
 
 ### Greeting and balance card
 
-- The **44 × 44 px** avatar uses a **20 px** `UserRound` fallback. The mobile greeting places the theme toggle beside **Settings**. The theme toggle uses `Sun` or `Moon` and a **44 × 44 px** target. **Settings** uses a **20 px** `Settings` icon inside a **44 × 44 px** target.
+- The **44 × 44 px** avatar uses a **20 px** `UserRound` fallback. The theme toggle sits beside the wordmark in the shared header. It uses `Sun` or `Moon` and a **44 × 44 px** target. The greeting’s **Settings** control uses a **20 px** `Settings` icon inside a **44 × 44 px** target.
 - The balance toggle uses **20 px** `Eye` and `EyeOff` icons inside a **44 × 44 px** target. Hiding the balance displays `₹••••••` with an accessible “Balance hidden” label.
 - The salary cycle row uses a **16 px** `CalendarDays` icon and displays the cycle name and date range.
 - **Add expense** is full width and **52 px** tall with a **20 px** `Plus` icon. **Add income** and **Transfer** are equal-width outline buttons, each **44 px** tall, with **16 px** `ArrowUp` and `ArrowLeftRight` icons. Transfer opens `/accounts#transfer`.
 
 ### Quick expense, budget, and shortcuts
 
-- **Quick expense** uses a four-column grid of tiles at least **80 px** tall with **24 px** icons. It prioritizes up to three distinct categories from recent expenses, then fills open slots from category order. **More** uses `Grid2X2` and opens a filterable category picker with a **16 px** `Search` icon and **20 px** result icons.
-- Category icons come from saved category data. Common mappings include `House`, `ShoppingBag`, and `Utensils`. Unknown category icons fall back to `Tag`.
+- **Quick expense** uses a four-column grid of tiles at least **80 px** tall with **36 × 36 px** category badges. It prioritizes up to three distinct categories from recent expenses, then fills open slots from category order. **More** uses `Grid2X2` and opens a filterable category picker with a **16 px** `Search` icon and **32 × 32 px** category badges.
+- Category badges display the saved emoji or named icon. Common named icons include `House`, `ShoppingBag`, and `Utensils`. Unknown category icons fall back to `Tag`.
 - **Active budget** uses a **16 px** `ChevronRight` for **View budget**, an **8 px** progress bar, and three summary columns for **Spent so far**, **Allocated**, and **Unallocated**. Spending is the active cycle’s recorded expenses and savings through today. Remaining budget is allocation minus spending. When spending exceeds allocation, the text shows the actual utilization percentage and over-budget amount while the fill stops at 100%.
 - **Financial shortcuts** use four tiles at least **64 px** tall with **24 px** icons. **Accounts** uses `Landmark` and opens `/accounts`. **Budget** uses `ChartPie` and opens `/cycles#active-budget`. **Savings** uses `PiggyBank` and opens `/transactions/history?type=saving`. **Cycles** uses `CalendarDays` and opens `/cycles`.
 - On mobile, **All** sits above the four shortcut tiles on Home and in the top toolbar on the other signed-in pages. It uses `Grid2X2` and opens a centered **All pages** dialog with a scrollable route list, close control, and sign-out action. The top toolbar also contains the theme toggle. Sign-in and registration place the theme toggle at the top of the screen.
@@ -79,17 +96,30 @@ On mobile, transaction entry uses a bottom drawer with an upper drag handle. At 
 - The panel traps focus, provides a labeled **Close** button with a **20 px** `X` icon, and returns focus to the initiating control when available. The drawer accounts for the mobile keyboard and scrolls its content inside the panel. Panel transitions and budget bar updates use **200 ms** transitions with reduced-motion support.
 - Loading sections display placeholders or status text. Empty states give the user an applicable setup action, such as creating an account, starting a salary cycle, or managing categories. Sections report load errors inline so other parts of Home can remain usable.
 
-## Applying the Home design across pages
+## Shared design across pages
 
 - Authenticated pages use a compact **18 px** heading, a **44 px** circular icon background, and matching page insets. Shared cards use **18 px** corners and a thin border. Form selects and primary actions follow the same touch-target and focus styles as Home.
 - Accounts, Categories, Salary Cycles, and Settings use the shared surfaces for balance summaries, lists, forms, and grouped preferences. Larger values and longer labels wrap within their columns.
-- Dashboard and Analysis use neutral chart series with text labels and retain destructive color for over-budget states. Keep comparison chart overflow within its scrollable region on narrow screens.
+- Dashboard and Analysis use the actual, planned, and over-budget chart colors with text labels. Keep comparison chart overflow within its scrollable region on narrow screens.
 - Salary-cycle creation, details, editing, closing, and budget allocation use the shared bottom drawer on mobile and a centered dialog at 768 px and above. The password dialog aligns with the bottom on mobile and centers on desktop. Sign-in and registration use the same card and action styles.
 
 ## Account actions and ledgers
 
 - The Accounts balance card provides **Add account** and **Transfer**. Both open a bottom drawer on mobile or a centered dialog at 768 px and above. Home’s `/accounts#transfer` shortcut opens the transfer form directly.
 - Each account’s **View ledger** opens `/accounts/:accountId/ledger`. The ledger displays the current account balance and a paginated activity list. Transfer rows show the direction and the other account, when available. Rows open transaction details.
+
+## Theme implementation
+
+1. The shared cards, buttons, inputs, and native selects take their palette and surface styling from the CSS theme. [Theme CSS](frontend/src/index.css) · [Card](frontend/src/components/ui/card.jsx) · [Button](frontend/src/components/ui/button.jsx) · [Input](frontend/src/components/ui/input.jsx)
+2. **Add expense** and the mobile **Add** button share the primary gradient. Transaction chips use the selection tokens while category badges retain their saved colors. [Home](frontend/src/pages/HomePage.jsx) · [App shell](frontend/src/_root/RootLayout.jsx) · [Transaction choices](frontend/src/components/TransactionChoices.jsx)
+3. The All pages menu, responsive drawer, and password dialog use a shared overlay surface and scrim. The toaster uses the current popover, text, and border tokens. [App shell](frontend/src/_root/RootLayout.jsx) · [Responsive dialog](frontend/src/components/ResponsiveDialog.jsx) · [Password dialog](frontend/src/pages/DashboardPage.jsx) · [Themed toaster](frontend/src/components/ui/sonner.jsx)
+4. Budget bars and the canvas chart use semantic actual, planned, and track colors. The canvas redraws when the resolved theme changes. [Budget chart](frontend/src/components/CategoryBudgetChart.jsx) · [Canvas chart](frontend/src/lib/cycleActivityChart.js)
+
+### Visual acceptance
+
+- Review light, dark, and system modes at **320**, **390**, and **768 px**, plus desktop. Check the first render, header toggle, Settings preference, and dialogs opened after switching themes.
+- Check contrast where labels cross gradients and translucent surfaces. Aim for at least **4.5:1** on normal text and **3:1** for control boundaries and focus indicators. Check black, white, and saturated saved category colors, and verify that changing one category updates its badge across views.
+- Verify keyboard focus, reduced motion, safe-area padding, the mobile keyboard, and long labels and amounts. Review loading, empty, disabled, and error states alongside the populated screens.
 
 ## Implementation references
 
@@ -101,4 +131,4 @@ On mobile, transaction entry uses a bottom drawer with an upper drag handle. At 
 - [Accounts](frontend/src/pages/AccountsPage.jsx) and [account ledger](frontend/src/pages/AccountLedgerPage.jsx)
 - [Transaction form](frontend/src/components/TransactionForm.jsx) and [selection controls](frontend/src/components/TransactionChoices.jsx)
 - [Recent transactions and details](frontend/src/components/TransactionList.jsx)
-- [Category icon mappings](frontend/src/constants/transactionOptions.js) and [currency and date formatting](frontend/src/lib/cycleBudget.js)
+- [Category icons and colors](frontend/src/components/CategoryMark.jsx) and [currency and date formatting](frontend/src/lib/cycleBudget.js)

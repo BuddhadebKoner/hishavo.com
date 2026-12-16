@@ -8,9 +8,9 @@ import { listCycles } from '@/services/cycleService'
 
 const pageSize = 6
 const series = [
-  { field: 'total_income', label: 'Income', color: 'bg-foreground' },
-  { field: 'total_expense', label: 'Expenses', color: 'bg-foreground/65' },
-  { field: 'total_savings', label: 'Net savings', color: 'bg-foreground/35' },
+  { field: 'total_income', label: 'Income', color: 'bg-chart-4' },
+  { field: 'total_expense', label: 'Expenses', color: 'bg-chart-actual' },
+  { field: 'total_savings', label: 'Net savings', color: 'bg-chart-3' },
 ]
 const compactAmount = new Intl.NumberFormat('en-IN', {
   style: 'currency', currency: 'INR', notation: 'compact', maximumFractionDigits: 1,
@@ -62,7 +62,7 @@ export default function ClosedCycleComparison() {
                 {cycles.map((cycle) => (
                   <li key={cycle.id} className="min-w-0">
                     {cycle.summary ? (
-                      <div className="relative h-40 rounded-lg bg-muted/35 px-3">
+                      <div className="relative h-40 rounded-lg bg-chart-track/60 px-3">
                         <div aria-hidden="true" className="absolute inset-x-0 border-t border-border" style={{ top: `${baseline}%` }} />
                         <dl className="grid h-full grid-cols-3 gap-2">
                           {series.map(({ field, label, color }) => {

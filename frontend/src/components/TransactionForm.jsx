@@ -207,7 +207,7 @@ export default function TransactionForm({ compact = false, initialType = 'expens
   const amountField = (
     <div className="space-y-2">
       <Label htmlFor={`${formId}-amount`}>{compact ? 'Amount' : 'Amount (₹)'}</Label>
-      <div className={compact ? 'flex min-w-0 items-center gap-2 rounded-xl border border-input bg-background px-3 focus-within:ring-2 focus-within:ring-ring' : undefined}>
+      <div className={compact ? 'flex min-w-0 items-center gap-2 rounded-xl border border-input bg-card px-3 focus-within:ring-2 focus-within:ring-ring' : undefined}>
         {compact && <span className="text-3xl font-semibold" aria-hidden="true">₹</span>}
         <Input
           ref={amountRef}
@@ -218,7 +218,7 @@ export default function TransactionForm({ compact = false, initialType = 'expens
           value={amountInput}
           onChange={(event) => setAmountInput(event.target.value)}
           aria-describedby={overPlan > 0 ? `${formId}-budget-warning` : undefined}
-          className={compact ? 'h-16 min-w-0 border-0 bg-transparent px-0 text-4xl font-semibold tabular-nums shadow-none focus-visible:ring-0 md:text-4xl dark:bg-transparent' : 'h-11'}
+          className={compact ? 'h-16 min-w-0 border-0 bg-transparent px-0 text-4xl font-semibold tabular-nums shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 md:text-4xl' : 'h-11'}
           placeholder={compact ? '0.00' : undefined}
           readOnly={saveMutation.isPending}
           required

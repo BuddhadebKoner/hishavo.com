@@ -51,7 +51,7 @@ function CycleMeter({ label, fraction, valueText, role, fillClass }) {
         <span className="font-semibold tabular-nums">{percentFormatter.format(fraction)}</span>
       </div>
       <div
-        className="h-2 overflow-hidden rounded-full bg-foreground/15"
+        className="h-2 overflow-hidden rounded-full bg-chart-track"
         role={role}
         aria-label={label}
         aria-valuemin={0}
@@ -331,7 +331,7 @@ export default function SalaryCyclesPage() {
                       ? `Day ${elapsedDays} of ${totalDays} · ${remainingDays} ${remainingDays === 1 ? 'day' : 'days'} remaining`
                       : `Starts ${formatCycleDate(activeCycle.start_date)} · ${totalDays} days scheduled`}
                     role="progressbar"
-                    fillClass="bg-primary"
+                    fillClass="bg-chart-actual"
                   />
                 )}
                 {allocatedFraction !== null && (
@@ -342,7 +342,7 @@ export default function SalaryCyclesPage() {
                       ? `${currencyFormatter.format(-activeCycle.unallocated / 100)} overallocated`
                       : undefined}
                     role="meter"
-                    fillClass={allocatedFraction > 1 ? 'bg-destructive' : 'bg-primary'}
+                    fillClass={allocatedFraction > 1 ? 'bg-destructive' : 'bg-chart-planned'}
                   />
                 )}
               </div>

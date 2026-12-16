@@ -111,8 +111,8 @@ export default function AnalysisPage() {
                           </span>
                           <span className="text-muted-foreground tabular-nums">{formatBudgetAmount(row.expenses)} · {percentage.toFixed(1)}%</span>
                         </div>
-                        <div className="h-2 overflow-hidden rounded-full bg-foreground/15" aria-hidden="true">
-                          <div className="h-full rounded-full bg-primary" style={{ width: `${percentage}%` }} />
+                        <div className="h-2 overflow-hidden rounded-full bg-chart-track" aria-hidden="true">
+                          <div className="h-full rounded-full bg-chart-actual" style={{ width: `${percentage}%` }} />
                         </div>
                       </div>
                     )

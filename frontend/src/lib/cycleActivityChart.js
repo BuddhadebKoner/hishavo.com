@@ -106,8 +106,8 @@ export function drawActivityPlot(canvas, plot, day, cumulative) {
 
   const style = getComputedStyle(canvas)
   const color = (name) => style.getPropertyValue(name).trim()
-  const actualColor = color('--foreground')
-  const planColor = color('--muted-foreground')
+  const actualColor = color('--chart-actual')
+  const planColor = color('--chart-planned')
   const plotWidth = bounds.right - bounds.left
   const plotHeight = bounds.bottom - bounds.top
   const span = plot.last - plot.first

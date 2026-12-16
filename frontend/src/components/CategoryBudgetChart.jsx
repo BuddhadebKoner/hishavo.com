@@ -35,8 +35,8 @@ export default function CategoryBudgetChart({ query, cycleName, categoriesById, 
         ) : (
           <div className="space-y-4">
             <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">
-              <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="h-2 w-4 rounded-full bg-muted-foreground/40" /> Planned</span>
-              <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="h-2 w-4 rounded-full bg-primary" /> Actual</span>
+              <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="h-2 w-4 rounded-full bg-chart-planned" /> Planned</span>
+              <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="h-2 w-4 rounded-full bg-chart-actual" /> Actual</span>
             </div>
             <ul className="divide-y">
               {rows.map((row) => (
@@ -55,11 +55,11 @@ export default function CategoryBudgetChart({ query, cycleName, categoriesById, 
                     </span>
                   </div>
                   <div className="space-y-1.5" aria-hidden="true">
-                    <div className="h-2 overflow-hidden rounded-full bg-muted">
-                      <div className="h-full rounded-full bg-muted-foreground/40" style={{ width: `${row.allocated * 100 / scale}%` }} />
+                    <div className="h-2 overflow-hidden rounded-full bg-chart-track">
+                      <div className="h-full rounded-full bg-chart-planned" style={{ width: `${row.allocated * 100 / scale}%` }} />
                     </div>
-                    <div className="h-2 overflow-hidden rounded-full bg-muted">
-                      <div className={`h-full rounded-full ${row.left < 0 ? 'bg-destructive' : 'bg-primary'}`} style={{ width: `${row.actual * 100 / scale}%` }} />
+                    <div className="h-2 overflow-hidden rounded-full bg-chart-track">
+                      <div className={`h-full rounded-full ${row.left < 0 ? 'bg-destructive' : 'bg-chart-actual'}`} style={{ width: `${row.actual * 100 / scale}%` }} />
                     </div>
                   </div>
                   <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground tabular-nums">

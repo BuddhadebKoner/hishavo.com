@@ -46,11 +46,11 @@ function CycleActivityChart({ cycleId, plot, cumulative = false }) {
     <figure className="min-w-0 space-y-3">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-2">
-          <span className="w-5 border-t-2 border-foreground" aria-hidden="true" />
+          <span className="w-5 border-t-2 border-chart-actual" aria-hidden="true" />
           {cumulative ? 'Actual so far' : 'Daily expenses and savings'}
         </span>
         <span className="inline-flex items-center gap-2">
-          <span className="w-5 border-t-2 border-dashed border-muted-foreground" aria-hidden="true" />
+          <span className="w-5 border-t-2 border-dashed border-chart-planned" aria-hidden="true" />
           {cumulative ? 'Planned pace' : 'Planned per day'}
         </span>
       </div>

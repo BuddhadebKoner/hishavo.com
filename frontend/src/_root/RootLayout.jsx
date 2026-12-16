@@ -118,7 +118,7 @@ export default function RootLayout() {
 
   return (
     <div className="min-h-screen pt-[env(safe-area-inset-top)] pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
-      <header className="border-b">
+      <header className="surface-navigation border-b bg-popover text-popover-foreground">
         <div className="mx-auto flex min-w-0 max-w-5xl items-center gap-2 px-4 py-2 sm:px-6">
           <div className="hidden md:block">
             <Button variant="ghost" size="icon" className="size-11" aria-label="Open navigation menu" aria-haspopup="dialog" aria-expanded={menuOpen} aria-controls="all-pages" onClick={openMenu}>
@@ -141,14 +141,14 @@ export default function RootLayout() {
         id="all-pages"
         ref={menuDialogRef}
         aria-labelledby="navigation-title"
-        className="fixed inset-0 m-auto max-h-none w-[calc(100%-2rem)] max-w-sm overflow-hidden rounded-2xl border bg-background p-0 text-foreground backdrop:bg-black/50 md:m-0 md:h-dvh md:w-screen md:max-w-none md:rounded-none md:border-0 md:bg-transparent"
+        className="fixed inset-0 m-auto max-h-none w-[calc(100%-2rem)] max-w-sm overflow-hidden rounded-2xl border bg-popover p-0 text-popover-foreground backdrop:bg-scrim md:m-0 md:h-dvh md:w-screen md:max-w-none md:rounded-none md:border-0 md:bg-transparent"
         onClose={() => setMenuOpen(false)}
         onClick={(event) => {
           if (event.target === event.currentTarget) closeMenu()
         }}
       >
         <aside
-          className="flex max-h-[calc(100dvh_-_max(2rem,calc(env(safe-area-inset-top)_+_env(safe-area-inset-bottom))))] w-full flex-col bg-background md:h-full md:max-h-none md:w-[min(20rem,85vw)] md:border-r md:px-5 md:pt-[env(safe-area-inset-top)] md:pb-[env(safe-area-inset-bottom)]"
+          className="surface-popover flex max-h-[calc(100dvh_-_max(2rem,calc(env(safe-area-inset-top)_+_env(safe-area-inset-bottom))))] w-full flex-col bg-popover md:h-full md:max-h-none md:w-[min(20rem,85vw)] md:border-r md:px-5 md:pt-[env(safe-area-inset-top)] md:pb-[env(safe-area-inset-bottom)]"
           onClick={(event) => event.stopPropagation()}
         >
           <div className="flex shrink-0 items-center justify-between gap-3 border-b px-4 py-2 md:px-0">
@@ -174,7 +174,7 @@ export default function RootLayout() {
                 to={to}
                 end={to !== '/accounts'}
                 onClick={closeMenu}
-                className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring ${isActive ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'}`}
+                className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring ${isActive ? 'bg-selection-surface text-selection' : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'}`}
               >
                 <Icon className="size-5 shrink-0" aria-hidden="true" />
                 {label}
@@ -204,16 +204,16 @@ export default function RootLayout() {
       <Outlet context={{ menuOpen, openMenu, openTransaction, openCategoryPicker, openTransactionDetails }} />
       <ScrollRestoration />
 
-      <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-30 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden">
+      <nav aria-label="Mobile navigation" className="surface-navigation fixed inset-x-0 bottom-0 z-30 border-t bg-popover pb-[env(safe-area-inset-bottom)] supports-[backdrop-filter:blur(12px)]:bg-popover/90 supports-[backdrop-filter:blur(12px)]:backdrop-blur-md md:hidden">
         <div className="mx-auto grid h-[4.5rem] max-w-lg grid-cols-5 items-center px-2">
           {mobileNavigation.map(({ label, to, Icon }) => to ? (
-            <NavLink key={label} to={to} className={({ isActive }) => `${mobileItemClass} ${isActive ? 'text-foreground' : 'text-muted-foreground'}`}>
+            <NavLink key={label} to={to} className={({ isActive }) => `${mobileItemClass} ${isActive ? 'bg-selection-surface font-semibold text-selection' : 'text-muted-foreground'}`}>
               <Icon className="size-5" aria-hidden="true" />
               {label}
             </NavLink>
           ) : (
             <button key={label} type="button" aria-haspopup="dialog" className={`${mobileItemClass} cursor-pointer gap-0.5 text-muted-foreground`} onClick={(event) => openTransaction('expense', '', event.currentTarget)}>
-              <span className="grid size-12 place-items-center rounded-full bg-primary text-primary-foreground dark:bg-foreground motion-safe:active:scale-95"><Plus className="size-6" aria-hidden="true" /></span>
+              <span className="primary-action grid size-12 place-items-center rounded-full bg-primary text-primary-foreground motion-safe:active:scale-95"><Plus className="size-6" aria-hidden="true" /></span>
               {label}
             </button>
           ))}
