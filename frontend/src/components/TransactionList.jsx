@@ -1,5 +1,5 @@
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight } from 'lucide-react'
-import { categoryIcon } from '@/constants/transactionOptions'
+import CategoryMark from '@/components/CategoryMark'
 import { formatBudgetAmount, formatCycleDate } from '@/lib/cycleBudget'
 
 const timestampFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -16,14 +16,14 @@ function describeTransaction(transaction) {
     const direction = transaction.transfer_direction === 'out' ? 'to' : 'from'
     title = `Transfer ${direction} ${transaction.counterparty_account_name || 'another account'}`
   }
-  const fallbackIcon = isTransfer ? ArrowLeftRight : isOutflow ? ArrowUpRight : ArrowDownLeft
-  const category = transaction.category
+  const category = isTransfer ? undefined : transaction.category
+  const fallbackIcon = category ? undefined : isTransfer ? ArrowLeftRight : isOutflow ? ArrowUpRight : ArrowDownLeft
   const date = transaction.date
   const dateLabel = !date ? null : date.includes('T') ? timestampFormatter.format(new Date(date)) : formatCycleDate(date)
   const shortDate = date ? shortDateFormatter.format(new Date(date.includes('T') ? date : `${date}T00:00:00`)) : null
 
   return {
-    Icon: !isTransfer && category ? categoryIcon(category.icon).Icon : fallbackIcon,
+    category, fallbackIcon,
     sign, typeLabel, date, dateLabel, shortDate,
     title,
     account: transaction.account?.name || 'Account',
@@ -31,11 +31,11 @@ function describeTransaction(transaction) {
 }
 
 export function TransactionDetails({ transaction }) {
-  const { Icon, sign, typeLabel, date, dateLabel, title, account } = describeTransaction(transaction)
+  const { category, fallbackIcon, sign, typeLabel, date, dateLabel, title, account } = describeTransaction(transaction)
   return (
     <div className="space-y-4">
       <div className="flex min-w-0 items-center gap-3 rounded-xl bg-muted p-3">
-        <Icon className="size-6 shrink-0" aria-hidden="true" />
+        <CategoryMark category={category} fallback={fallbackIcon} className="size-10 rounded-xl bg-background" />
         <div className="min-w-0">
           <p className="text-sm text-muted-foreground [overflow-wrap:anywhere] first-letter:uppercase">{title}</p>
           <p className="text-2xl font-semibold tabular-nums [overflow-wrap:anywhere]">{sign}{formatBudgetAmount(transaction.amount)}</p>
@@ -80,7 +80,7 @@ export default function TransactionList({ query, emptyMessage, showNotes = false
   return (
     <ul className="divide-y rounded-xl border bg-card px-2">
       {transactions.map((transaction) => {
-        const { Icon, sign, date, dateLabel, shortDate, title, account } = describeTransaction(transaction)
+        const { category, fallbackIcon, sign, date, dateLabel, shortDate, title, account } = describeTransaction(transaction)
         const note = showNotes && transaction.note
         const timeLabel = accountName ? dateLabel : shortDate
         const entry = accountName ? { ...transaction, account: { name: accountName } } : transaction
@@ -88,7 +88,7 @@ export default function TransactionList({ query, emptyMessage, showNotes = false
         return (
           <li key={transaction.id}>
             <button type="button" aria-haspopup="dialog" onClick={(event) => onSelect(entry, event.currentTarget)} className="grid min-h-16 w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_minmax(0,auto)] items-center gap-2 rounded-lg px-1 py-2 text-left transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none sm:gap-3">
-              <span className="grid size-10 place-items-center rounded-xl bg-muted"><Icon className="size-5" aria-hidden="true" /></span>
+              <CategoryMark category={category} fallback={fallbackIcon} className="size-10 rounded-xl bg-muted" />
               <span className="min-w-0">
                 <span className={`line-clamp-2 text-sm font-semibold [overflow-wrap:anywhere] ${note ? '' : 'first-letter:uppercase'}`}>{note || title}</span>
                 <span className="line-clamp-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">

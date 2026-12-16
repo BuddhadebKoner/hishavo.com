@@ -6,10 +6,11 @@ import {
   Grid2X2, Landmark, PiggyBank, Plus, Settings, UserRound,
 } from 'lucide-react'
 import { Link, useOutletContext } from 'react-router-dom'
+import CategoryMark from '@/components/CategoryMark'
 import TransactionList from '@/components/TransactionList'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { categoryIcon, transactionCategoryOptions } from '@/constants/transactionOptions'
+import { transactionCategoryOptions } from '@/constants/transactionOptions'
 import { useAuth } from '@/context/AuthContext'
 import { useAccounts, useActiveCycle, useCategories, useRecentTransactions } from '@/hooks/useTransactionQueries'
 import { createActivityPlot } from '@/lib/cycleActivityChart'
@@ -201,7 +202,7 @@ function recentExpenseCategories(transactions) {
     if (type !== 'expense' || !category?.id) continue
     const value = String(category.id)
     if (!categories.has(value)) {
-      categories.set(value, { value, label: category.name, ...categoryIcon(category.icon) })
+      categories.set(value, { value, label: category.name, category })
     }
     if (categories.size === quickCategoryLimit) break
   }
@@ -251,9 +252,9 @@ export default function HomePage() {
             <Link className={textLinkClass} to="/categories">Set up expense categories <ChevronRight className="size-4" aria-hidden="true" /></Link>
           ) : (
             <div className="grid grid-cols-4 gap-2">
-              {quickCategories.map(({ value, label, Icon }) => (
+              {quickCategories.map(({ value, label, category }) => (
                 <Button key={value} className={`${tileClass} min-h-20 border-border bg-card py-2 dark:bg-card`} type="button" variant="outline" aria-haspopup="dialog" onClick={(event) => openTransaction('expense', value, event.currentTarget)}>
-                  <Icon className="size-6" aria-hidden="true" /> {label}
+                  <CategoryMark category={category} className="size-9 rounded-xl text-xl" /> {label}
                 </Button>
               ))}
               <Button className={`${tileClass} min-h-20 border-border bg-card py-2 dark:bg-card`} type="button" variant="outline" aria-haspopup="dialog" onClick={(event) => openCategoryPicker(event.currentTarget)}>

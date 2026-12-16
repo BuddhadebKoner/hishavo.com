@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { LoaderCircle, Pencil, Plus, Tags, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
+import CategoryMark from '@/components/CategoryMark'
 import PageHeader from '@/components/PageHeader'
 import SamplePicker from '@/components/SamplePicker'
 import { Button } from '@/components/ui/button'
@@ -9,7 +10,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { categorySamples } from '@/constants/formSamples'
-import { categoryIcon } from '@/constants/transactionOptions'
+import { flattenCategories } from '@/constants/transactionOptions'
 import { withAvailableSampleName } from '@/lib/formSamples'
 import { createCategory, deleteCategory, listCategories, updateCategory } from '@/services/categoryService'
 
@@ -39,7 +40,10 @@ export default function CategoriesPage() {
     onSuccess: async (_, { id }) => {
       toast.success(id ? 'Category updated.' : 'Category created.')
       resetCategoryDraft()
-      await queryClient.invalidateQueries({ queryKey: ['categories'] })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['categories'] }),
+        queryClient.invalidateQueries({ queryKey: ['transactions'] }),
+      ])
     },
     onError: (error) => toast.error(error.response?.data?.msg || 'Unable to save category.'),
   })
@@ -106,7 +110,7 @@ export default function CategoriesPage() {
     }
   }
 
-  const shownCategories = categories.filter((category) => !typeFilter || category.type === typeFilter)
+  const shownCategories = flattenCategories(categories).filter((category) => !typeFilter || category.type === typeFilter)
 
   return (
     <main className="finance-page">
@@ -273,35 +277,29 @@ export default function CategoriesPage() {
           </Card>
         )}
         <ul className="grid gap-2 sm:grid-cols-2">
-          {shownCategories.map((category) => {
-            const { Icon, glyph } = categoryIcon(category.icon)
-            return (
-              <li key={category.id} className="flex min-h-16 min-w-0 items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2">
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted text-lg" aria-hidden="true">
-                    {glyph || <Icon className="size-5" />}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold [overflow-wrap:anywhere]">{category.name}</p>
-                    <p className="flex flex-wrap items-center gap-1.5 text-xs capitalize text-muted-foreground">
-                      {category.color && <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: category.color }} aria-hidden="true" />}
-                      {category.type}{category.parent_id ? ' · subcategory' : ''}
-                    </p>
-                  </div>
+          {shownCategories.map((category) => (
+            <li key={category.id} className="flex min-h-16 min-w-0 items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2">
+              <div className="flex min-w-0 items-center gap-3">
+                <CategoryMark category={category} className="size-10 rounded-xl bg-muted" />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold [overflow-wrap:anywhere]">{category.name}</p>
+                  <p className="text-xs capitalize text-muted-foreground">
+                    {category.type}{category.parent_id ? ' · subcategory' : ''}
+                  </p>
                 </div>
-                {category.is_default !== true && (
-                  <div className="flex shrink-0 gap-1">
-                    <Button type="button" size="icon" variant="ghost" className="size-11" aria-label={`Edit ${category.name}`} onClick={() => startEditing(category)} disabled={isFormPending}>
-                      <Pencil aria-hidden="true" />
-                    </Button>
-                    <Button type="button" size="icon" variant="ghost" className="size-11 text-destructive" aria-label={`Delete ${category.name}`} onClick={() => handleDelete(category)} disabled={deleteMutation.isPending}>
-                      <Trash2 aria-hidden="true" />
-                    </Button>
-                  </div>
-                )}
-              </li>
-            )
-          })}
+              </div>
+              {category.is_default !== true && (
+                <div className="flex shrink-0 gap-1">
+                  <Button type="button" size="icon" variant="ghost" className="size-11" aria-label={`Edit ${category.name}`} onClick={() => startEditing(category)} disabled={isFormPending}>
+                    <Pencil aria-hidden="true" />
+                  </Button>
+                  <Button type="button" size="icon" variant="ghost" className="size-11 text-destructive" aria-label={`Delete ${category.name}`} onClick={() => handleDelete(category)} disabled={deleteMutation.isPending}>
+                    <Trash2 aria-hidden="true" />
+                  </Button>
+                </div>
+              )}
+            </li>
+          ))}
         </ul>
       </section>
     </main>

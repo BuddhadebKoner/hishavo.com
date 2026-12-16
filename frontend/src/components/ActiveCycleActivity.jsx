@@ -5,6 +5,7 @@ import { useTheme } from 'next-themes'
 import { Link } from 'react-router-dom'
 import CategoryBudgetChart from '@/components/CategoryBudgetChart'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { useCategoriesById } from '@/hooks/useTransactionQueries'
 import { activityChartBounds, activityDayISO, activityValues, createActivityPlot, drawActivityPlot, formatActivityDay } from '@/lib/cycleActivityChart'
 import { formatBudgetAmount } from '@/lib/cycleBudget'
 import { getBudgetVsActual } from '@/services/analyticsService'
@@ -121,6 +122,7 @@ export default function ActiveCycleActivity() {
     enabled: Boolean(cycle?.id),
     staleTime: 30_000,
   })
+  const categoriesById = useCategoriesById({ enabled: Boolean(cycle?.id) })
   const activity = activityQuery.data?.data
   const plot = useMemo(() => cycle && activity ? createActivityPlot(cycle, activity) : null, [cycle, activity])
   const error = activeCycleQuery.error ?? activityQuery.error
@@ -174,7 +176,7 @@ export default function ActiveCycleActivity() {
           )}
         </CardContent>
       </Card>
-      {cycle && <CategoryBudgetChart query={categoryQuery} cycleName={cycle.name} className="min-w-0 md:col-span-2" />}
+      {cycle && <CategoryBudgetChart query={categoryQuery} cycleName={cycle.name} categoriesById={categoriesById} className="min-w-0 md:col-span-2" />}
       {cycle && plot && (
         <Card className="min-w-0 md:col-span-2">
           <CardHeader>

@@ -3,9 +3,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, LoaderCircle } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
+import CategoryMark from '@/components/CategoryMark'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { flattenCategories } from '@/constants/transactionOptions'
 import { listCategories } from '@/services/categoryService'
 import { listCycleAllocations, setCycleAllocation } from '@/services/cycleService'
 
@@ -56,7 +58,7 @@ export default function CycleAllocationForm({ cycleId }) {
   const summary = allocationsQuery.data?.summary
   const pending = allocationsQuery.isPending || categoriesQuery.isPending
   const readError = allocationsQuery.error ?? categoriesQuery.error
-  const categories = (categoriesQuery.data?.data ?? []).flatMap((category) => [category, ...(category.subcategories ?? [])])
+  const categories = flattenCategories(categoriesQuery.data?.data ?? [])
   const categoriesById = new Map(categories.map((category) => [category.id, category]))
   const selectedAllocation = allocations.find((row) => String(row.category_id) === categoryId)
   const options = selectedAllocation && !categoriesById.has(selectedAllocation.category_id)
@@ -195,7 +197,8 @@ export default function CycleAllocationForm({ cycleId }) {
           <h3 className="text-sm font-semibold">Saved allocations</h3>
           <ul className="divide-y rounded-lg border">
             {allocations.map((row) => {
-              const name = categoriesById.get(row.category_id)?.name ?? `Category #${row.category_id}`
+              const category = categoriesById.get(row.category_id)
+              const name = category?.name ?? `Category #${row.category_id}`
               return (
                 <li key={row.category_id}>
                   <Button
@@ -206,7 +209,10 @@ export default function CycleAllocationForm({ cycleId }) {
                     disabled={saveMutation.isPending}
                     onClick={() => openSavedAllocation(row.category_id)}
                   >
-                    <span className="min-w-0 truncate">{name}</span>
+                    <span className="flex min-w-0 items-center gap-2">
+                      {category && <CategoryMark category={category} />}
+                      <span className="truncate">{name}</span>
+                    </span>
                     <span className="flex shrink-0 items-center gap-2 tabular-nums">
                       {currencyFormatter.format(row.allocated / 100)}
                       <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />

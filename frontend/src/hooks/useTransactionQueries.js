@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { flattenCategories } from '@/constants/transactionOptions'
 import { listAccounts } from '@/services/accountService'
 import { listCategories } from '@/services/categoryService'
 import { getActiveCycle } from '@/services/cycleService'
@@ -20,6 +21,11 @@ export function useAccounts() {
 
 export function useCategories({ enabled = true } = {}) {
   return useQuery({ queryKey: ['categories'], queryFn: () => listCategories(), enabled, staleTime: 30_000 })
+}
+
+export function useCategoriesById({ enabled = true } = {}) {
+  const { data } = useCategories({ enabled })
+  return new Map(flattenCategories(data?.data ?? []).map((category) => [category.id, category]))
 }
 
 export function useActiveCycle() {

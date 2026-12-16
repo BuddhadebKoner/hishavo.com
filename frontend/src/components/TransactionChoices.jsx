@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import CategoryMark from '@/components/CategoryMark'
 
 export default function TransactionChoices({
   label, name, options, value, onChange, error, disabled, equalWidth = false, compact = false, children,
@@ -23,7 +24,7 @@ export default function TransactionChoices({
     >
       <legend className="mb-2 p-0 text-sm font-semibold">{label}</legend>
       <div className={layout}>
-        {options.map(({ value: optionValue, label: optionLabel, Icon, glyph, detail }) => (
+        {options.map(({ value: optionValue, label: optionLabel, Icon, category, detail }) => (
           <label key={optionValue} className="relative flex min-w-0 max-w-full">
             <input
               className="peer sr-only"
@@ -35,8 +36,8 @@ export default function TransactionChoices({
               onChange={() => onChange(optionValue)}
             />
             <span className={`flex max-w-full cursor-pointer items-center gap-2 border font-medium transition-colors hover:bg-muted peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background peer-disabled:cursor-default peer-disabled:opacity-60 motion-reduce:transition-none ${surface} ${shape} ${segmented ? '' : 'text-sm'}`}>
-              {!segmented && (glyph
-                ? <span className="flex size-4 shrink-0 items-center justify-center text-sm" aria-hidden="true">{glyph}</span>
+              {!segmented && (category
+                ? <CategoryMark category={category} />
                 : <Icon className={equalWidth ? 'size-5 shrink-0' : 'size-4 shrink-0'} aria-hidden="true" />)}
               <span className="min-w-0 [overflow-wrap:anywhere]">
                 {optionLabel}

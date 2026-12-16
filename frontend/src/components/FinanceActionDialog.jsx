@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Search } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import CategoryMark from '@/components/CategoryMark'
 import ResponsiveDialog from '@/components/ResponsiveDialog'
 import TransactionForm from '@/components/TransactionForm'
 import { TransactionDetails } from '@/components/TransactionList'
@@ -30,10 +31,10 @@ function ExpenseCategoryPicker({ searchRef, onSelect }) {
       </div>
       {matches.length ? (
         <ul className="divide-y rounded-lg border">
-          {matches.map(({ value, label, Icon }) => (
+          {matches.map(({ value, label, category }) => (
             <li key={value}>
               <Button type="button" variant="ghost" className="min-h-11 w-full justify-start gap-3 px-3 py-2 text-left whitespace-normal" onClick={() => onSelect(value)}>
-                <Icon className="size-5" aria-hidden="true" />
+                <CategoryMark category={category} className="size-8" />
                 <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
               </Button>
             </li>

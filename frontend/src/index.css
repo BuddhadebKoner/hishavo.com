@@ -159,6 +159,28 @@
     @apply rounded-xl border border-dashed bg-muted/30 p-4 text-sm text-muted-foreground;
   }
 
+  .category-mark-gloss {
+    --category-shine: rgb(255 255 255 / 68%);
+    --category-edge: color-mix(in oklab, var(--category-color) 32%, transparent);
+    --category-top: color-mix(in oklab, var(--category-color) 22%, var(--background));
+    --category-bottom: color-mix(in oklab, var(--category-color) 42%, var(--background));
+    color: var(--foreground);
+    background-image:
+      radial-gradient(ellipse at 26% 8%, var(--category-shine), transparent 70%),
+      linear-gradient(150deg, var(--category-top), var(--category-bottom));
+    box-shadow:
+      inset 0 0 0 1px var(--category-edge),
+      inset 0 1px 0 var(--category-shine),
+      0 2px 4px color-mix(in oklab, var(--category-color) 20%, transparent);
+  }
+
+  .dark .category-mark-gloss {
+    --category-shine: rgb(255 255 255 / 22%);
+    --category-edge: color-mix(in oklab, var(--category-color) 55%, transparent);
+    --category-top: color-mix(in oklab, var(--category-color) 32%, var(--background));
+    --category-bottom: color-mix(in oklab, var(--category-color) 54%, var(--background));
+  }
+
   .finance-dialog {
     @apply fixed inset-x-0 bottom-0 m-0 w-full max-w-none overflow-y-auto overscroll-contain rounded-t-2xl border border-b-0 bg-background p-0 text-foreground;
     max-height: calc(100dvh - max(1rem, env(safe-area-inset-top)));

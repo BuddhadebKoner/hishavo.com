@@ -1,10 +1,12 @@
 import { LoaderCircle } from 'lucide-react'
+import CategoryMark from '@/components/CategoryMark'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { formatBudgetAmount } from '@/lib/cycleBudget'
 
-export default function CategoryBudgetChart({ query, cycleName, className }) {
+export default function CategoryBudgetChart({ query, cycleName, categoriesById, className }) {
   const rows = (query.data?.data ?? []).map((row) => ({
     ...row,
+    category: categoriesById.get(row.category_id),
     actual: row.expenses + row.savings,
     left: row.allocated - row.expenses - row.savings,
   })).sort((a, b) =>
@@ -40,7 +42,10 @@ export default function CategoryBudgetChart({ query, cycleName, className }) {
               {rows.map((row) => (
                 <li key={row.category_id ?? 'uncategorized'} className="space-y-2 py-3 first:pt-0 last:pb-0">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
-                    <h3 className="min-w-0 break-words font-semibold">{row.category_name || (row.category_id ? `Category #${row.category_id}` : 'Uncategorized')}</h3>
+                    <h3 className="flex min-w-0 items-center gap-2 font-semibold">
+                      {row.category && <CategoryMark category={row.category} />}
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{row.category_name || (row.category_id ? `Category #${row.category_id}` : 'Uncategorized')}</span>
+                    </h3>
                     <span className={`text-xs font-medium tabular-nums ${row.left < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
                       {row.left >= 0
                         ? `${formatBudgetAmount(row.left)} left`

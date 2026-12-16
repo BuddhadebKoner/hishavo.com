@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ChartNoAxesCombined, LoaderCircle } from 'lucide-react'
 import CategoryBudgetChart from '@/components/CategoryBudgetChart'
+import CategoryMark from '@/components/CategoryMark'
 import ClosedCycleComparison from '@/components/ClosedCycleComparison'
 import PageHeader from '@/components/PageHeader'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
+import { useCategoriesById } from '@/hooks/useTransactionQueries'
 import { formatBudgetAmount } from '@/lib/cycleBudget'
 import { getBudgetVsActual } from '@/services/analyticsService'
 import { getActiveCycle, listCycles } from '@/services/cycleService'
@@ -32,6 +34,7 @@ export default function AnalysisPage() {
     enabled: Boolean(cycleId),
     staleTime: 30_000,
   })
+  const categoriesById = useCategoriesById({ enabled: Boolean(cycleId) })
   const budgets = budgetQuery.data?.data ?? []
   const totalSpent = budgets.reduce((sum, row) => sum + row.expenses, 0)
   const totalAllocated = budgets.reduce((sum, row) => sum + row.allocated, 0)
@@ -86,7 +89,7 @@ export default function AnalysisPage() {
           </section>
 
           <section className="grid gap-4 lg:grid-cols-2">
-            <CategoryBudgetChart query={budgetQuery} cycleName={selectedCycle.name} className="min-w-0" />
+            <CategoryBudgetChart query={budgetQuery} cycleName={selectedCycle.name} categoriesById={categoriesById} className="min-w-0" />
             {budgetQuery.isSuccess && (
               <Card>
                 <CardHeader>
@@ -98,10 +101,14 @@ export default function AnalysisPage() {
                   {expenseRows.map((row) => {
                     const percentage = row.expenses * 100 / totalSpent
                     const name = row.category_name || (row.category_id ? `Category #${row.category_id}` : 'Uncategorized')
+                    const category = categoriesById.get(row.category_id)
                     return (
                       <div key={row.category_id ?? 'uncategorized'} className="space-y-2">
                         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
-                          <span className="min-w-0 break-words font-medium">{name}</span>
+                          <span className="flex min-w-0 items-center gap-2 font-medium">
+                            {category && <CategoryMark category={category} />}
+                            <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
+                          </span>
                           <span className="text-muted-foreground tabular-nums">{formatBudgetAmount(row.expenses)} · {percentage.toFixed(1)}%</span>
                         </div>
                         <div className="h-2 overflow-hidden rounded-full bg-foreground/15" aria-hidden="true">
